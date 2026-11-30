@@ -71,7 +71,7 @@
       </label>
       <button
         type="button"
-        class="btn btn-sm btn-success"
+        class="btn btn-sm btn-success ml-auto"
         disabled={complete || filesStore.marking}
         title={complete ? i18n.t('files.markedComplete') : undefined}
         onclick={() => filesStore.markComplete()}

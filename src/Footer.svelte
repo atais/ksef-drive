@@ -10,10 +10,10 @@
 <footer class="w-full border-t border-gray-200 bg-white">
   <div class="flex h-16">
     <div class="hidden md:flex items-center px-4 sm:px-6 w-64 flex-shrink-0 border-r border-gray-200 text-sm text-gray-500">
-      &copy; {new Date().getFullYear()} KSEF drive
+      &copy; {new Date().getFullYear()} KSEF drive v.{__APP_VERSION__}
     </div>
     <div class="flex items-center justify-between flex-1 px-4 sm:px-6 text-sm text-gray-500">
-      <p class="md:hidden">&copy; {new Date().getFullYear()} KSEF drive</p>
+      <p class="md:hidden">&copy; {new Date().getFullYear()} KSEF drive v.{__APP_VERSION__}</p>
       <div class="flex items-center gap-3 ml-auto">
         <div class="inline-flex rounded-lg border border-gray-300 overflow-hidden">
           {#each LANGS as lang (lang.value)}
