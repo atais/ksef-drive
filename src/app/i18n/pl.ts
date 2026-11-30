@@ -108,7 +108,7 @@ export const pl = {
 
   'preview.loading': 'Wczytywanie faktury…',
   'preview.close': 'Zamknij',
-  'preview.rendered': 'Faktura',
+  'preview.rendered': 'Podgląd',
   'preview.xml': 'XML',
   'preview.invoice': 'Faktura',
   'preview.issued': 'Wystawiona',
