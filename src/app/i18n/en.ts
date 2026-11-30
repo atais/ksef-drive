@@ -110,6 +110,8 @@ export const en: Record<keyof typeof pl, string> = {
 
   'preview.loading': 'Loading invoice…',
   'preview.close': 'Close',
+  'preview.rendered': 'Invoice',
+  'preview.xml': 'XML',
   'preview.invoice': 'Invoice',
   'preview.issued': 'Issued',
   'preview.seller': 'Seller',

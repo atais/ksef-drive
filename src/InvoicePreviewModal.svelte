@@ -3,6 +3,7 @@
   import type { InvoicePreview } from './app/invoicePreview.svelte'
   import { i18n } from './app/i18n.svelte'
   import { parseInvoiceXml, type ParsedInvoice } from './ksef/invoiceXmlParser'
+  import { formatXml } from './ksef/xmlFormat'
 
   interface Props {
     // The modal owns its own open/closed rendering, so a page can mount it
@@ -14,7 +15,11 @@
 
   const invoice = $derived<ParsedInvoice | null>(preview.xml ? parseInvoiceXml(preview.xml) : null)
 
+  let view = $state<'invoice' | 'xml'>('invoice')
+  const formattedXml = $derived(preview.xml && view === 'xml' ? formatXml(preview.xml) : '')
+
   function onClose() {
+    view = 'invoice'
     preview.close()
   }
 
@@ -51,6 +56,21 @@
       {:else if preview.error}
         <p class="text-red-700 text-sm text-center py-8">{preview.error}</p>
       {:else if invoice}
+        <div class="flex gap-1 mb-4" role="tablist">
+          {#each ['invoice', 'xml'] as const as tab (tab)}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === tab}
+              onclick={() => (view = tab)}
+              class="btn btn-ghost text-sm {view === tab ? 'font-semibold underline' : ''}"
+            >{i18n.t(tab === 'xml' ? 'preview.xml' : 'preview.rendered')}</button>
+          {/each}
+        </div>
+
+        {#if view === 'xml'}
+          <pre class="text-xs text-gray-900 bg-gray-50 rounded p-3 overflow-auto max-h-[65vh] whitespace-pre">{formattedXml}</pre>
+        {:else}
         <div class="text-center mb-4">
           <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">{i18n.t('preview.invoice')} {invoice.formCode ?? ''}</p>
           <p class="text-lg font-bold text-gray-900">{invoice.invoiceNumber}</p>
@@ -128,6 +148,7 @@
               </p>
             {/if}
           </div>
+        {/if}
         {/if}
       {/if}
     </div>
