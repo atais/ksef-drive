@@ -12,14 +12,18 @@ const TE_API_BASE = 'https://api-test.ksef.mf.gov.pl/v2'
 const NIP_WEIGHTS = [6, 5, 7, 2, 3, 4, 5, 6, 7]
 const DAY_MS = 86_400_000
 
-// Random NIP with a valid checksum (mod 11; a remainder of 10 has no NIP). The app
-// has no checksum helper (isValidNip only checks the shape), so this is the one copy.
+// KSeF open-api.json TNIP pattern: first digit 1-9, digits 2-3 not both 0.
+const TNIP_PATTERN = /^[1-9]((\d[1-9])|([1-9]\d))\d{7}$/
+
+// Random NIP with a valid checksum (mod 11; a remainder of 10 has no NIP) that also matches
+// TNIP_PATTERN. The app has no checksum helper (isValidNip only checks the shape), so this is the one copy.
 function randomNip(): string {
   for (;;) {
     const digits = Array.from({ length: 9 }, () => Math.floor(Math.random() * 10))
-    if (digits[0] === 0) continue
     const check = digits.reduce((sum, digit, i) => sum + digit * NIP_WEIGHTS[i], 0) % 11
-    if (check !== 10) return [...digits, check].join('')
+    if (check === 10) continue
+    const nip = [...digits, check].join('')
+    if (TNIP_PATTERN.test(nip)) return nip
   }
 }
 
@@ -88,6 +92,7 @@ describe('KSeF test environment', () => {
 
   it('authenticates a fresh NIP with a self-signed seal and gets tokens', () => {
     expect(isValidNip(credentials.nip)).toBe(true)
+    expect(credentials.nip).toMatch(TNIP_PATTERN)
     expect(tokens.accessToken.token.length).toBeGreaterThan(0)
     expect(tokens.refreshToken.token.length).toBeGreaterThan(0)
     expect(Date.parse(tokens.accessToken.validUntil)).toBeGreaterThan(Date.now())
