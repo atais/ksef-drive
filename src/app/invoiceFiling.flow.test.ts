@@ -312,39 +312,19 @@ describe('refileInvoice', () => {
     )
   })
 
-  // Pins item 5 bug 2 as it stands: moveFileByName (driveApi.ts:238-247) has no target lookup, so the refile adds a second copy of each file there.
-  it('refile into a category that already holds the copies: current state has two copies of each file there (item 5 bug 2)', async () => {
-    await filedInKosztyAndSprzedaz()
-
-    await expect(filing.refileInvoice(TOKEN, 'K1', target(MONTH, SPRZEDAZ), target(MONTH, KOSZTY))).resolves.toBeUndefined()
-
-    expect(drive.paths()).toEqual(
-      sorted([...ancestors, `${KOS}/`, `${SPR}/`, `${KOS}/.K1.xml`, `${KOS}/.K1.xml`, `${KOS}/K1.pdf`, `${KOS}/K1.pdf`])
-    )
-  })
-
-  // Expected behaviour, fails while item 5 bug 2 stands.
-  it.fails('refile into a category that already holds the copies leaves one copy of each there, not two (item 5 bug 2)', async () => {
+  // F5 (item 5 bug 2): the target already holds both copies; the refile leaves one of each, not two.
+  it('refile into a category that already holds the copies leaves one copy of each there, not two (item 5 bug 2)', async () => {
     await filedInKosztyAndSprzedaz()
 
     await filing.refileInvoice(TOKEN, 'K1', target(MONTH, SPRZEDAZ), target(MONTH, KOSZTY))
 
     expect(drive.entriesAt(`${KOS}/.K1.xml`)).toHaveLength(1)
     expect(drive.entriesAt(`${KOS}/K1.pdf`)).toHaveLength(1)
+    expect(filesIn(SPR)).toEqual([])
   })
 
-  // Pins S10 as it stands: deleteFileByName (driveApi.ts:231-234) trashes only findFile's first hit, so one copy of each file stays.
-  it('unfile after that refile: current state leaves one XML and one PDF copy in the category (S10)', async () => {
-    await filedInKosztyAndSprzedaz()
-    await filing.refileInvoice(TOKEN, 'K1', target(MONTH, SPRZEDAZ), target(MONTH, KOSZTY))
-
-    await expect(filing.unfileInvoice(TOKEN, 'K1', target(MONTH, KOSZTY))).resolves.toBeUndefined()
-
-    expect(drive.paths()).toEqual(sorted([...ancestors, `${KOS}/`, `${SPR}/`, `${KOS}/.K1.xml`, `${KOS}/K1.pdf`]))
-  })
-
-  // Expected behaviour, fails while S10 stands.
-  it.fails('unfile removes every XML and PDF copy from its folder, not just the first (S10)', async () => {
+  // F5 / S10: after that refile, unfile removes every copy in the category.
+  it('unfile removes every XML and PDF copy from its folder, not just the first (S10)', async () => {
     await filedInKosztyAndSprzedaz()
     await filing.refileInvoice(TOKEN, 'K1', target(MONTH, SPRZEDAZ), target(MONTH, KOSZTY))
 

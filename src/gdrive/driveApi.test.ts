@@ -223,6 +223,17 @@ describe('putTextFile', () => {
     expect(drive.textAt('ksef/data.json')).toBe('new')
   })
 
+  // S12: legacy duplicates. Every copy must carry the new bytes, or a later read of the stale one returns old data.
+  it('writes the new bytes to every same-named copy, not only the first (S12)', async () => {
+    const ksef = drive.seed('ksef')
+    drive.seed('ksef/data.json', 'old 1')
+    drive.seed('ksef/data.json', 'old 2')
+    await api.putTextFile(TOKEN, ksef, 'data.json', 'new')
+    const copies = drive.entriesAt('ksef/data.json')
+    expect(copies).toHaveLength(2)
+    for (const copy of copies) expect(await (await api.downloadFileBlob(TOKEN, copy.id)).text()).toBe('new')
+  })
+
   it('stores a Blob payload byte for byte and keeps an explicit mime type', async () => {
     const ksef = drive.seed('ksef')
     await api.putTextFile(TOKEN, ksef, 'data.bin', new Blob([new Uint8Array([0, 255, 10])]), 'application/octet-stream')
@@ -292,6 +303,25 @@ describe('deleteFileByName', () => {
     expect(drive.paths()).toEqual(['ksef/'])
   })
 
+  // S10 / F5: a folder that holds the name twice (e.g. after a refile) loses both copies.
+  it('trashes every same-named copy in that folder, not only the first (S10)', async () => {
+    const ksef = drive.seed('ksef')
+    drive.seed('ksef/x.json', '1')
+    drive.seed('ksef/x.json', '2')
+    await api.deleteFileByName(TOKEN, ksef, 'x.json')
+    expect(drive.paths()).toEqual(['ksef/'])
+  })
+
+  // Guard for the copies rule above: a folder with the same name is not a copy, and trashing it would take its contents.
+  it('leaves a folder with the same name, and its contents, alone', async () => {
+    const ksef = drive.seed('ksef')
+    drive.seed('ksef/x.json')
+    drive.seed('ksef/x.json', '1')
+    drive.seed('ksef/x.json/inner.txt', '2')
+    await api.deleteFileByName(TOKEN, ksef, 'x.json')
+    expect(drive.paths()).toEqual(['ksef/', 'ksef/x.json/', 'ksef/x.json/inner.txt'])
+  })
+
   it('does nothing when the file is missing: only the lookup is sent', async () => {
     const ksef = drive.seed('ksef')
     const before = drive.requests.length
@@ -325,13 +355,61 @@ describe('moveFileByName', () => {
     expect(drive.paths()).toEqual(['a/', 'b/'])
   })
 
-  it.fails('does not leave two same-named files when the target already has the name (driveApi.ts:238-247)', async () => {
+  // Two refiles of one file into one folder at once. The second listing of the target waits until the first move
+  // has landed, so the second call sees the file the first one moved and must not trash it.
+  it('a concurrent second move of the same file does not trash the copy the first one landed', async () => {
+    const a = drive.seed('a')
+    const b = drive.seed('b')
+    drive.seed('a/x.json', 'from a')
+    let landed!: () => void
+    const moved = new Promise<void>((resolve) => (landed = resolve))
+    let targetListings = 0
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input))
+      const listsTarget = (init?.method ?? 'GET') === 'GET' && url.searchParams.get('q')?.includes(`'${b}' in parents`)
+      if (listsTarget && ++targetListings === 2) await moved
+      const response = await drive.fetch(input, init)
+      if (init?.method === 'PATCH' && url.searchParams.has('addParents')) landed()
+      return response
+    })
+    await Promise.allSettled([api.moveFileByName(TOKEN, a, b, 'x.json'), api.moveFileByName(TOKEN, a, b, 'x.json')])
+    expect(drive.entriesAt('b/x.json')).toHaveLength(1)
+    expect(drive.textAt('b/x.json')).toBe('from a')
+  })
+
+  // M1: two moves of one name from different sources at once, onto a target that already holds an old copy. Both
+  // target listings wait until both have run, so each listing sees the target before either move lands. Both calls
+  // trash the old copy; a copy one call lands must not be trashed by the other.
+  it('two moves of one name from different sources at once leave at least one copy (M1)', async () => {
+    const a = drive.seed('a')
+    const c = drive.seed('c')
+    const t = drive.seed('t')
+    drive.seed('a/x.json', 'from a')
+    drive.seed('c/x.json', 'from c')
+    drive.seed('t/x.json', 'old')
+    let listed = 0
+    let bothListed!: () => void
+    const bothReady = new Promise<void>((resolve) => (bothListed = resolve))
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input))
+      const listsTarget = (init?.method ?? 'GET') === 'GET' && url.searchParams.get('q')?.includes(`'${t}' in parents`)
+      if (listsTarget && ++listed === 2) bothListed()
+      if (listsTarget) await bothReady
+      return drive.fetch(input, init)
+    })
+    await Promise.allSettled([api.moveFileByName(TOKEN, a, t, 'x.json'), api.moveFileByName(TOKEN, c, t, 'x.json')])
+    expect(drive.entriesAt('t/x.json').length).toBeGreaterThan(0)
+  })
+
+  it('does not leave two same-named files when the target already has the name (F5)', async () => {
     const a = drive.seed('a')
     const b = drive.seed('b')
     drive.seed('a/x.json', 'from a')
     drive.seed('b/x.json', 'already there')
     await api.moveFileByName(TOKEN, a, b, 'x.json')
     expect(drive.entriesAt('b/x.json')).toHaveLength(1)
+    expect(drive.textAt('b/x.json')).toBe('from a')
+    expect(drive.paths()).toEqual(['a/', 'b/', 'b/x.json'])
   })
 })
 

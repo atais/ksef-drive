@@ -80,6 +80,13 @@ export function findFilesNamed(accessToken: string, name: string, parentId?: str
   return queryFiles(accessToken, clauses, 'id,name,parents')
 }
 
+// Every file (not folder) with this name in one folder. Drive keeps same-named
+// siblings, so there can be more than one. Folders are skipped: the write and
+// delete paths act on all matches, and trashing a folder takes its contents.
+function findFiles(accessToken: string, folderId: string, filename: string): Promise<DriveFile[]> {
+  return queryFiles(accessToken, [named(filename), inParent(folderId), isNotFolder, NOT_TRASHED])
+}
+
 export async function findFile(accessToken: string, folderId: string, filename: string): Promise<DriveFile | null> {
   const files = await queryFiles(accessToken, [named(filename), inParent(folderId), NOT_TRASHED])
   return files[0] ?? null
@@ -157,14 +164,20 @@ export async function putTextFile(
   content: string | Blob,
   mimeType = 'application/json'
 ): Promise<void> {
-  const existing = await findFile(accessToken, folderId, filename)
+  const existing = await findFiles(accessToken, folderId, filename)
 
-  if (existing) {
-    await driveFetch(accessToken, `${UPLOAD_API}/files/${existing.id}?uploadType=media`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': mimeType },
-      body: content,
-    })
+  if (existing.length) {
+    // Every copy gets the bytes, so a legacy duplicate never serves stale ones.
+    // Nothing is trashed here: two concurrent writes cannot remove each other's copy.
+    await Promise.all(
+      existing.map((copy) =>
+        driveFetch(accessToken, `${UPLOAD_API}/files/${copy.id}?uploadType=media`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': mimeType },
+          body: content,
+        })
+      )
+    )
     return
   }
 
@@ -227,10 +240,10 @@ export async function folderPath(accessToken: string, folderId: string): Promise
   return names.join(' / ')
 }
 
-// Deletes a named file from a folder, if present.
+// Deletes every file with this name from a folder, if any.
 export async function deleteFileByName(accessToken: string, folderId: string, filename: string): Promise<void> {
-  const existing = await findFile(accessToken, folderId, filename)
-  if (existing) await deleteFile(accessToken, existing.id)
+  const copies = await findFiles(accessToken, folderId, filename)
+  await Promise.all(copies.map((copy) => deleteFile(accessToken, copy.id)))
 }
 
 // Moves a named file between folders. No-op if it isn't in the source folder
@@ -243,7 +256,13 @@ export async function moveFileByName(
 ): Promise<void> {
   if (fromFolderId === toFolderId) return
   const existing = await findFile(accessToken, fromFolderId, filename)
-  if (existing) await moveFile(accessToken, existing.id, fromFolderId, toFolderId)
+  if (!existing) return
+  // Listed before the move, so only copies already there are trashed: a copy a
+  // concurrent move lands in the meantime is kept. The last copy to land is
+  // never trashed, so at least one survives any interleaving.
+  const copiesBefore = await findFiles(accessToken, toFolderId, filename)
+  await moveFile(accessToken, existing.id, fromFolderId, toFolderId)
+  await Promise.all(copiesBefore.filter((copy) => copy.id !== existing.id).map((copy) => deleteFile(accessToken, copy.id)))
 }
 
 // Returns null when the file doesn't exist. Network and parse failures throw,
