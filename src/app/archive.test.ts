@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { deleteFileByName, uploadFile } from '../gdrive/driveApi'
 import { createFakeDrive, type FakeDrive } from '../test/fakeDrive'
+import { failNext, settle } from '../test/helpers'
 import {
   countCategoryFiles,
   createCategoryFolders,
@@ -40,23 +41,6 @@ function yearPaths(year: string, categories: string[]): string[] {
   }
   return out
 }
-
-// Makes the next request that `match` accepts fail with Drive's 500. Every other request goes to the fake.
-function failNext(match: (method: string, url: URL) => boolean): void {
-  const real = drive.fetch
-  let armed = true
-  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
-    if (armed && match((init?.method ?? 'GET').toUpperCase(), url)) {
-      armed = false
-      return Promise.resolve(new Response('{"error":{"code":500,"message":"injected"}}', { status: 500 }))
-    }
-    return real(input, init)
-  })
-}
-
-// Promise.all rejects on the first failure while the other requests are still in flight. Let them finish.
-const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
 describe('ensureArchiveRoot', () => {
   it('creates ksef-drive in My Drive when there is none', async () => {
@@ -274,7 +258,7 @@ describe('removeCategoryFolders', () => {
     drive.seed('ksef-drive/2026/02.2026/_Koszty/b.xml', 'b')
     const root = drive.seed('ksef-drive')
     const failing = drive.seed('ksef-drive/2026/02.2026/_Koszty')
-    failNext((method, url) => method === 'PATCH' && url.pathname === `/drive/v3/files/${failing}` && url.search === '')
+    failNext(drive, (method, url) => method === 'PATCH' && url.pathname === `/drive/v3/files/${failing}` && url.search === '')
 
     await expect(removeCategoryFolders(TOKEN, root, '_Koszty')).rejects.toThrow('Drive API error: 500')
     await settle()

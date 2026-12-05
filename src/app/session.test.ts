@@ -1,28 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { InvoiceMetadata } from '../ksef/invoiceApi'
 import { createFakeDrive, type FakeDrive } from '../test/fakeDrive'
+import { driveError500, englishStorage, memoryStorage } from '../test/helpers'
 import type { InvoiceDbEntry } from './invoicesDb'
 
 // The XAdES signer is not under test here: KSeF's answers are.
 vi.mock('../ksef/xadesSigning', () => ({ signXmlWithCertificate: async (xml: string) => xml }))
-
-// i18n.svelte.ts and session.svelte.ts read localStorage when they load, and
-// Node has none. Only the language key is read here; the rest is absent.
-const storage = {
-  getItem: (key: string) => (key === 'ksef-drive-lang' ? 'en' : null),
-  setItem: () => {},
-  removeItem: () => {},
-}
-
-// The stored session lives in sessionStorage: an empty, real key-value store per test.
-function memoryStorage() {
-  const items = new Map<string, string>()
-  return {
-    getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => void items.set(key, value),
-    removeItem: (key: string) => void items.delete(key),
-  }
-}
 
 const TOKEN = 'test-token'
 const YEAR_2026 = 'ksef-drive/.config/invoices_db_2026.json'
@@ -34,7 +17,8 @@ let drive: FakeDrive
 let reloads: number
 
 beforeEach(async () => {
-  vi.stubGlobal('localStorage', storage)
+  vi.stubGlobal('localStorage', englishStorage)
+  // The stored session lives in sessionStorage: an empty, real key-value store per test.
   vi.stubGlobal('sessionStorage', memoryStorage())
   vi.resetModules()
   ;({ session } = await import('./session.svelte'))
@@ -67,7 +51,7 @@ function holdFirstUpload(fail = false): () => void {
     if (upload && !held) {
       held = true
       return gate.then(() =>
-        fail ? new Response('{"error":{"code":500,"message":"injected"}}', { status: 500 }) : real(input, init)
+        fail ? driveError500() : real(input, init)
       )
     }
     return real(input, init)
@@ -272,7 +256,7 @@ describe('stored session (F10)', () => {
   // Before the fix: persist() wrote the KSeF key, certificate, password and the Google token to localStorage.
   it('writes the session to sessionStorage without the KSeF credentials, never to localStorage', async () => {
     const localWrites: string[] = []
-    vi.stubGlobal('localStorage', { ...storage, setItem: (key: string) => void localWrites.push(key) })
+    vi.stubGlobal('localStorage', { ...englishStorage, setItem: (key: string) => void localWrites.push(key) })
     stubNetwork()
 
     await session.saveKsefCredentials(CREDENTIALS)
@@ -288,8 +272,8 @@ describe('stored session (F10)', () => {
     const removed: string[] = []
     const legacy = JSON.stringify({ accessToken: TOKEN, user: GOOGLE_USER, configFolderId: session.configFolderId, ksefCredentials: CREDENTIALS })
     vi.stubGlobal('localStorage', {
-      ...storage,
-      getItem: (key: string) => (key === 'gdrive_session' ? legacy : storage.getItem(key)),
+      ...englishStorage,
+      getItem: (key: string) => (key === 'gdrive_session' ? legacy : englishStorage.getItem(key)),
       removeItem: (key: string) => void removed.push(key),
     })
     stubNetwork()

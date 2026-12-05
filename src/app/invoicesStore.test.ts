@@ -1,16 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { InvoiceMetadata } from '../ksef/invoiceApi'
 import { createFakeDrive, type FakeDrive } from '../test/fakeDrive'
+import { englishStorage } from '../test/helpers'
 import type { InvoiceDbEntry } from './invoicesDb'
 import type { InvoiceRow } from './invoicesStore.svelte'
-
-// i18n.svelte.ts and session.svelte.ts read localStorage when they load, and
-// Node has none. Only the language key is read here; the rest is absent.
-const storage = {
-  getItem: (key: string) => (key === 'ksef-drive-lang' ? 'en' : null),
-  setItem: () => {},
-  removeItem: () => {},
-}
 
 const TOKEN = 'test-token'
 const YEAR_2026 = 'ksef-drive/.config/invoices_db_2026.json'
@@ -24,7 +17,7 @@ let i18n: typeof import('./i18n.svelte').i18n
 let confirmDialog: typeof import('./confirm.svelte').confirmDialog
 
 beforeEach(async () => {
-  vi.stubGlobal('localStorage', storage)
+  vi.stubGlobal('localStorage', englishStorage)
   vi.resetModules()
   ;({ invoicesDb } = await import('./invoicesDbStore.svelte'))
   ;({ session } = await import('./session.svelte'))

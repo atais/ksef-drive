@@ -2,15 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DriveFile } from '../gdrive/driveApi'
 import type { InvoiceMetadata } from '../ksef/invoiceApi'
 import { createFakeDrive, type FakeDrive } from '../test/fakeDrive'
+import { driveError500, englishStorage } from '../test/helpers'
 import type { InvoiceDbEntry } from './invoicesDb'
-
-// i18n.svelte.ts and session.svelte.ts read localStorage when they load, and
-// Node has none. Only the language key is read here; the rest is absent.
-const storage = {
-  getItem: (key: string) => (key === 'ksef-drive-lang' ? 'en' : null),
-  setItem: () => {},
-  removeItem: () => {},
-}
 
 const TOKEN = 'test-token'
 const YEAR_2026 = 'ksef-drive/.config/invoices_db_2026.json'
@@ -23,7 +16,7 @@ let session: typeof import('./session.svelte').session
 let filesStore: typeof import('./filesStore.svelte').filesStore
 
 beforeEach(async () => {
-  vi.stubGlobal('localStorage', storage)
+  vi.stubGlobal('localStorage', englishStorage)
   vi.resetModules()
   ;({ invoicesDb } = await import('./invoicesDbStore.svelte'))
   ;({ session } = await import('./session.svelte'))
@@ -62,7 +55,7 @@ describe('files page: removing a file needs the invoice DB first (P1, F11)', () 
       const url = String(input)
       const get = (init?.method ?? 'GET').toUpperCase() === 'GET'
       if (get && url.includes(yearId)) {
-        return Promise.resolve(new Response('{"error":{"code":500,"message":"injected"}}', { status: 500 }))
+        return Promise.resolve(driveError500())
       }
       return real(input, init)
     })

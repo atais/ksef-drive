@@ -1,15 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { InvoiceMetadata } from '../ksef/invoiceApi'
 import { createFakeDrive, type FakeDrive } from '../test/fakeDrive'
-import type { InvoiceDbEntry } from './invoicesDb'
-
-// i18n.svelte.ts and session.svelte.ts read localStorage when they load, and
-// Node has none. Only the language key is read here; the rest is absent.
-const storage = {
-  getItem: (key: string) => (key === 'ksef-drive-lang' ? 'en' : null),
-  setItem: () => {},
-  removeItem: () => {},
-}
+import { driveError500, englishStorage, entry } from '../test/helpers'
 
 const TOKEN = 'test-token'
 const YEAR_2026 = 'ksef-drive/.config/invoices_db_2026.json'
@@ -21,7 +12,7 @@ let invoicesDb: typeof import('./invoicesDbStore.svelte').invoicesDb
 let session: typeof import('./session.svelte').session
 
 beforeEach(async () => {
-  vi.stubGlobal('localStorage', storage)
+  vi.stubGlobal('localStorage', englishStorage)
   vi.resetModules()
   ;({ invoicesDb } = await import('./invoicesDbStore.svelte'))
   ;({ session } = await import('./session.svelte'))
@@ -38,11 +29,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
   expect(drive.unsupported).toEqual([])
 })
-
-function entry(ksefNumber: string, monthKey: string, patch: Partial<InvoiceDbEntry> = {}): InvoiceDbEntry {
-  const metadata = { ksefNumber } as InvoiceMetadata
-  return { metadata, accepted: true, ignored: false, monthKey, category: '_Koszty', ...patch }
-}
 
 describe('invoicesDb store: writes need a loaded DB (F1)', () => {
   it('loads a valid DB and saves it back with the new entry', async () => {
@@ -84,7 +70,7 @@ function holdFirstUpload(failId?: string): () => void {
     const upload = (init?.method ?? 'GET').toUpperCase() === 'PATCH' && url.includes('/upload/')
     if (upload && failId && !failed && url.includes(failId)) {
       failed = true
-      return Promise.resolve(new Response('{"error":{"code":500,"message":"injected"}}', { status: 500 }))
+      return Promise.resolve(driveError500())
     }
     if (upload && !held) {
       held = true
@@ -135,7 +121,7 @@ describe('invoicesDb store: concurrent saves (F8)', () => {
       const upload = (init?.method ?? 'GET').toUpperCase() === 'PATCH' && String(input).includes('/upload/')
       if (upload && !failed) {
         failed = true
-        return Promise.resolve(new Response('{"error":{"code":500,"message":"injected"}}', { status: 500 }))
+        return Promise.resolve(driveError500())
       }
       return real(input, init)
     })

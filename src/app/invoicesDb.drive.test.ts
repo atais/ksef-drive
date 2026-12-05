@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { InvoiceMetadata } from '../ksef/invoiceApi'
 import { createFakeDrive, type FakeDrive } from '../test/fakeDrive'
-import { loadInvoicesDb, saveInvoicesDb, unfileEntries, type InvoiceDbEntry, type InvoicesDb } from './invoicesDb'
+import { entry, failNext, settle } from '../test/helpers'
+import { loadInvoicesDb, saveInvoicesDb, unfileEntries, type InvoicesDb } from './invoicesDb'
 
 const TOKEN = 'test-token'
 const CONFIG = 'ksef-drive/.config'
@@ -20,33 +20,11 @@ afterEach(() => {
   expect(drive.unsupported).toEqual([])
 })
 
-function entry(ksefNumber: string, monthKey: string, patch: Partial<InvoiceDbEntry> = {}): InvoiceDbEntry {
-  const metadata = { ksefNumber } as InvoiceMetadata
-  return { metadata, accepted: true, ignored: false, monthKey, category: '_Koszty', ...patch }
-}
-
 // The keys of the year file on Drive, read back from the fake.
 const keysIn = (year: number) => Object.keys(JSON.parse(drive.textAt(`${CONFIG}/invoices_db_${year}.json`))).sort()
 
 // The id of a year file on Drive, for failing one write.
 const idOf = (year: number) => drive.entriesAt(`${CONFIG}/invoices_db_${year}.json`)[0].id
-
-// Makes the next request that `match` accepts fail with Drive's 500. Every other request goes to the fake.
-function failNext(match: (method: string, url: URL) => boolean): void {
-  const real = drive.fetch
-  let armed = true
-  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
-    if (armed && match((init?.method ?? 'GET').toUpperCase(), url)) {
-      armed = false
-      return Promise.resolve(new Response('{"error":{"code":500,"message":"injected"}}', { status: 500 }))
-    }
-    return real(input, init)
-  })
-}
-
-// Promise.all rejects on the first failure while the other writes are still in flight. Let them finish.
-const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
 // A moved entry: A saved under 2026, and the 2025 file exists (empty).
 async function seedA2026(): Promise<void> {
@@ -190,7 +168,7 @@ describe('saveInvoicesDb', () => {
   // year (2026) is emptied, the new year (2025) write fails, and A is in neither file. See S8 below.
   it('a failed new-year write: the old year file is emptied and the new year file keeps its old content', async () => {
     await seedA2026()
-    failNext((method, url) => method === 'PATCH' && url.pathname === `/upload/drive/v3/files/${idOf(2025)}`)
+    failNext(drive, (method, url) => method === 'PATCH' && url.pathname === `/upload/drive/v3/files/${idOf(2025)}`)
 
     await expect(saveInvoicesDb(TOKEN, config, { A: entry('A', '12.2025') }, ['2025', '2026'])).rejects.toThrow(
       'Drive API error: 500'
@@ -211,7 +189,7 @@ describe('saveInvoicesDb', () => {
   it.fails('a failed new-year write does not lose a moved entry (S8: invoicesDb.ts:65-74)', async () => {
     await seedA2026()
     expectSeedA2026()
-    failNext((method, url) => method === 'PATCH' && url.pathname === `/upload/drive/v3/files/${idOf(2025)}`)
+    failNext(drive, (method, url) => method === 'PATCH' && url.pathname === `/upload/drive/v3/files/${idOf(2025)}`)
 
     await expect(saveInvoicesDb(TOKEN, config, { A: entry('A', '12.2025') }, ['2025', '2026'])).rejects.toThrow(
       'Drive API error: 500'

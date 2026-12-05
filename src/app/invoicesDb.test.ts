@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { InvoiceMetadata } from '../ksef/invoiceApi'
-import { unfileEntries, unfiledEntry, yearOf, type InvoiceDbEntry, type InvoicesDb } from './invoicesDb'
-
-function entry(ksefNumber: string, monthKey: string, patch: Partial<InvoiceDbEntry> = {}): InvoiceDbEntry {
-  const metadata = { ksefNumber } as InvoiceMetadata
-  return { metadata, accepted: true, ignored: false, monthKey, category: '_Koszty', ...patch }
-}
+import { entry } from '../test/helpers'
+import { unfileEntries, unfiledEntry, yearOf, type InvoicesDb } from './invoicesDb'
 
 describe('unfiledEntry', () => {
   it('clears accepted and category, keeping everything else', () => {

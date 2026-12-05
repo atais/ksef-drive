@@ -1,13 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFakeDrive, type FakeDrive } from '../test/fakeDrive'
-
-// i18n.svelte.ts and session.svelte.ts read localStorage when they load, and
-// Node has none. Only the language key is read here; the rest is absent.
-const storage = {
-  getItem: (key: string) => (key === 'ksef-drive-lang' ? 'en' : null),
-  setItem: () => {},
-  removeItem: () => {},
-}
+import { driveError500, englishStorage } from '../test/helpers'
 
 const TOKEN = 'test-token'
 const CATEGORIES = 'ksef-drive/.config/categories.json'
@@ -21,7 +14,7 @@ let session: typeof import('./session.svelte').session
 let i18n: typeof import('./i18n.svelte').i18n
 
 beforeEach(async () => {
-  vi.stubGlobal('localStorage', storage)
+  vi.stubGlobal('localStorage', englishStorage)
   vi.resetModules()
   ;({ categoriesStore } = await import('./categoriesStore.svelte'))
   ;({ session } = await import('./session.svelte'))
@@ -67,7 +60,7 @@ describe('categories store: edits need a loaded list (F1)', () => {
     const real = drive.fetch
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
       broken && String(input).includes('categories.json')
-        ? Promise.resolve(new Response('{"error":{"code":500,"message":"injected"}}', { status: 500 }))
+        ? Promise.resolve(driveError500())
         : real(input, init)
     )
     await categoriesStore.load(TOKEN, config)
