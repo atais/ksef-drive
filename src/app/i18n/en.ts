@@ -171,6 +171,7 @@ export const en: Record<keyof typeof pl, string> = {
   'invoices.notFiled': 'Invoice is not filed under any category',
   'invoices.noCategoryToFile': 'No category to file this invoice into',
   'invoices.failedLoadDb': 'Failed to load invoices DB',
+  'invoices.dbNotLoaded': 'Invoices did not load, so nothing can be saved. Reload the page to try again',
   'invoices.failedSync': 'Failed to sync invoices',
   'invoices.failedFile': 'Failed to file invoice',
   'invoices.failedRemove': 'Failed to remove filed invoice',
@@ -180,6 +181,7 @@ export const en: Record<keyof typeof pl, string> = {
 
   'categoriesStore.failedUpdate': 'Failed to update categories',
   'categoriesStore.failedCount': 'Failed to count files',
+  'categoriesStore.notLoaded': 'Categories did not load, so they cannot be changed. Reload the page to try again',
 
   'session.connectDriveFirst': 'Connect Google Drive first',
   'session.connectKsefFirst': 'Connect KSeF first',

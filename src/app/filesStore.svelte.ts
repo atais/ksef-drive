@@ -134,6 +134,9 @@ export class FilesStore {
       i18n.t('files.failedRemoveFile'),
       async () => {
         const { accessToken } = session.requireDrive()
+        // The DB is loaded before anything is deleted: whether the file is filed is only known from it.
+        // If it can't load, the file stays.
+        await invoicesDb.ensureLoaded()
         const filed = invoicesDb.entryForFilename(file.name)
         await deleteFile(accessToken, file.id)
         const xmlId = this.rows.find((row) => row.file.id === file.id)?.xmlId

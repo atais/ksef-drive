@@ -37,6 +37,9 @@ export interface RemovalReport {
 export class CategoriesStore {
   categories = $state<Category[]>(defaultCategories())
   loading = $state(true)
+  // True only while the last load succeeded. Until it does, the list on screen
+  // is the defaults, and saving those would overwrite the real file.
+  loaded = $state(false)
   // Set after a removal so the page can report what it took with it.
   lastRemoval = $state<RemovalReport | null>(null)
 
@@ -44,6 +47,8 @@ export class CategoriesStore {
 
   readonly names = $derived(this.categories.map((category) => category.key))
   readonly saving = $derived(this.task.busy)
+  // Edits are refused while the list is unknown, so the controls are disabled too.
+  readonly locked = $derived(this.task.busy || !this.loaded)
   readonly error = $derived(this.task.error)
 
   ofKind(kind: CategoryKind): Category[] {
@@ -52,10 +57,13 @@ export class CategoriesStore {
 
   async load(accessToken: string, configFolderId: string) {
     this.loading = true
+    this.loaded = false
     try {
       this.categories = await loadCategories(accessToken, configFolderId)
+      this.loaded = true
     } catch (error) {
       console.error('Failed to load categories:', error)
+      this.task.error = i18n.t('categoriesStore.notLoaded')
     } finally {
       this.loading = false
     }
@@ -63,6 +71,7 @@ export class CategoriesStore {
 
   private mutate(next: Category[], driveWork: (drive: DriveContext) => Promise<void>) {
     return this.task.run(i18n.t('categoriesStore.failedUpdate'), async () => {
+      if (!this.loaded) throw new Error(i18n.t('categoriesStore.notLoaded'))
       const drive = session.requireDrive()
       await driveWork(drive)
       await saveCategories(drive.accessToken, drive.configFolderId, next)
@@ -126,6 +135,9 @@ export class CategoriesStore {
       // invoices pointing at folders that no longer exist.
       session.requireNip()
       const { accessToken, rootFolderId } = session.requireDrive()
+      // The DB is read before anything is trashed: if it can't be, the filed
+      // invoices can't be unfiled, so the folders stay.
+      await invoicesDb.ensureLoaded()
       const removal = await removeCategoryFolders(accessToken, rootFolderId, key)
       const unfiled = await invoicesDb.unfile(removal.files.map(ksefNumberFromFilename))
       this.lastRemoval = { name: key, folders: removal.folders, files: removal.files.length, unfiled }

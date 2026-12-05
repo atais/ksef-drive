@@ -74,6 +74,8 @@ export class InvoicesStore {
   private task = new TaskState()
 
   readonly loadingDb = $derived(invoicesDb.loading)
+  // Sync needs the DB it merges into; false while loading and after a failed load.
+  readonly dbLoaded = $derived(invoicesDb.loaded)
   readonly error = $derived(this.task.error)
 
   readonly rows = $derived(
@@ -192,6 +194,7 @@ export class InvoicesStore {
     await this.task.run(
       i18n.t('invoices.failedFile'),
       async () => {
+        invoicesDb.requireLoaded()
         const { accessToken, rootFolderId } = session.requireDrive()
         const sessionToken = session.requireKsefSession()
         // Resolve now: this is where the pending pick (or the default for the
@@ -222,6 +225,7 @@ export class InvoicesStore {
     await this.task.run(
       i18n.t('invoices.failedRemove'),
       async () => {
+        invoicesDb.requireLoaded()
         const { accessToken, rootFolderId } = session.requireDrive()
         await unfileInvoice(accessToken, ksefNumber, this.filingTarget(entry, rootFolderId))
         // The folder it came out of becomes the pending pick, so the picker
@@ -250,6 +254,7 @@ export class InvoicesStore {
     await this.task.run(
       i18n.t('invoices.failedIgnore'),
       async () => {
+        invoicesDb.requireLoaded()
         if (entry.accepted) {
           const { accessToken, rootFolderId } = session.requireDrive()
           await unfileInvoice(accessToken, ksefNumber, this.filingTarget(entry, rootFolderId))
@@ -279,6 +284,7 @@ export class InvoicesStore {
     await this.task.run(
       i18n.t('invoices.failedMove'),
       async () => {
+        invoicesDb.requireLoaded()
         if (entry.accepted) {
           const { accessToken, rootFolderId } = session.requireDrive()
           await refileInvoice(

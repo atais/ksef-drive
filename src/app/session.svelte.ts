@@ -19,6 +19,7 @@ import { archiveSettings } from './archiveSettings.svelte'
 import { categoriesStore } from './categoriesStore.svelte'
 import { errorMessage } from './errors'
 import { i18n } from './i18n.svelte'
+import { invoicesDb } from './invoicesDbStore.svelte'
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || 'YOUR_CLIENT_ID_HERE'
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email'
@@ -216,7 +217,12 @@ export class Session {
     }
   }
 
-  logout() {
+  // Ends the session with a page reload rather than resetting each store: a
+  // fresh page holds nothing of this account, so loads and reads still in
+  // flight cannot reach the next account. Invoice DB writes already queued are
+  // let finish first: the reload would abort them and their filing would be lost.
+  async logout() {
+    await invoicesDb.idle()
     localStorage.removeItem(STORAGE_KEY)
     this.user = null
     this.accessToken = null
@@ -226,6 +232,7 @@ export class Session {
     this.archiveError = null
     this.ksefCredentials = null
     this.ksefSessionToken = null
+    location.reload()
   }
 
   // Saves credentials to Drive, then immediately tries them against KSeF.

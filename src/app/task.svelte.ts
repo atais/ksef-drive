@@ -4,20 +4,34 @@
 //
 // The key identifies *which* row is busy — a ksefNumber, a file id — so a
 // table can spin one button rather than all of them. Stores with only one
-// action at a time pass no key and read `busy`.
+// action at a time pass no key and read `busy`. Keys don't interfere: one
+// action finishing or failing never clears another key's busy flag, and a run
+// clears an error only when nothing else is in flight or the error is its own.
 
 import { errorMessage } from './errors'
 
 const SINGLE = '@single'
 
 export class TaskState {
-  error = $state<string | null>(null)
-  private activeKey = $state<string | null>(null)
+  private message = $state<string | null>(null)
+  // The key of the action the message came from; only that key clears it.
+  private messageKey = SINGLE
+  private inFlight = $state<string[]>([])
 
-  readonly busy = $derived(this.activeKey !== null)
+  readonly busy = $derived(this.inFlight.length > 0)
+
+  get error(): string | null {
+    return this.message
+  }
+
+  // Direct assignment (validation messages) belongs to no action in particular.
+  set error(value: string | null) {
+    this.message = value
+    this.messageKey = SINGLE
+  }
 
   isBusy(key: string): boolean {
-    return this.activeKey === key
+    return this.inFlight.includes(key)
   }
 
   clearError() {
@@ -28,15 +42,18 @@ export class TaskState {
   // caller that needs to know can compare against undefined, but most just
   // let the error field surface in the UI.
   async run<T>(fallback: string, action: () => Promise<T>, key = SINGLE): Promise<T | undefined> {
-    this.activeKey = key
-    this.error = null
+    // A new run clears the old error, unless another action is still in flight and the error may be its.
+    if (this.inFlight.length === 0 || this.messageKey === key) this.message = null
+    this.inFlight = [...this.inFlight, key]
     try {
       return await action()
     } catch (error) {
-      this.error = errorMessage(error, fallback)
+      this.message = errorMessage(error, fallback)
+      this.messageKey = key
       return undefined
     } finally {
-      this.activeKey = null
+      const at = this.inFlight.indexOf(key)
+      this.inFlight = this.inFlight.filter((_, index) => index !== at)
     }
   }
 }

@@ -7,15 +7,19 @@
 
 import { loadInvoicesDb, saveInvoicesDb, unfileEntries, unfiledEntry, yearOf, type InvoiceDbEntry, type InvoicesDb } from './invoicesDb'
 import { ksefNumberFromFilename } from './invoiceFiling'
+import { i18n } from './i18n.svelte'
 import { session } from './session.svelte'
 
 export class InvoicesDbStore {
   entries = $state<InvoicesDb>({})
   loading = $state(false)
-  private loaded = false
+  // True only while the last load succeeded. Writes need it: a save built from
+  // an empty or stale copy would replace whole year files.
+  loaded = $state(false)
   // Years whose file is out of date on Drive. Cleared once written, so a
   // failed write is retried by the next save.
   private dirty = new Set<string>()
+  private queue: Promise<void> = Promise.resolve()
 
   get(ksefNumber: string): InvoiceDbEntry | undefined {
     return this.entries[ksefNumber]
@@ -32,12 +36,21 @@ export class InvoicesDbStore {
   async load(): Promise<void> {
     const { accessToken, configFolderId } = session.requireDrive()
     this.loading = true
+    this.loaded = false
     try {
+      // Writes already queued finish first, so the copy read here includes them.
+      await this.queue
       this.entries = await loadInvoicesDb(accessToken, configFolderId)
       this.loaded = true
     } finally {
       this.loading = false
     }
+  }
+
+  // Callers that act on Drive first (filing, unfiling) check this before they
+  // touch Drive, so a reload in progress refuses them instead of half-filing.
+  requireLoaded() {
+    if (!this.loaded) throw new Error(i18n.t('invoices.dbNotLoaded'))
   }
 
   // For callers that need the DB but didn't put it on screen — removing a
@@ -47,13 +60,33 @@ export class InvoicesDbStore {
     return this.loaded ? Promise.resolve() : this.load()
   }
 
-  // `years` are the years of the entries that changed, old and new.
+  // `years` are the years of the entries that changed, old and new. Writes run
+  // one at a time, each from the entries as they are when it runs, so a slower
+  // earlier write can't land last with an older copy.
   private async persist(next: InvoicesDb, years: string[]): Promise<void> {
+    this.requireLoaded()
     const { accessToken, configFolderId } = session.requireDrive()
     this.entries = next
     years.forEach((year) => this.dirty.add(year))
-    await saveInvoicesDb(accessToken, configFolderId, next, this.dirty)
-    this.dirty.clear()
+    const write = this.queue.then(async () => {
+      // Taken before the await: a save made during this write marks its year dirty again and is
+      // written by the next queued write. A failure puts the years back so that write retries them.
+      const written = [...this.dirty]
+      written.forEach((year) => this.dirty.delete(year))
+      try {
+        await saveInvoicesDb(accessToken, configFolderId, this.entries, written)
+      } catch (error) {
+        written.forEach((year) => this.dirty.add(year))
+        throw error
+      }
+    })
+    this.queue = write.catch(() => {})
+    return write
+  }
+
+  // Settles once every write queued so far has finished, whether it succeeded or not.
+  idle(): Promise<void> {
+    return this.queue
   }
 
   save(entry: InvoiceDbEntry): Promise<void> {
