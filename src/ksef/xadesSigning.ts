@@ -194,6 +194,7 @@ export async function signXmlWithCertificate(xml: string, certificate: SigningCe
   const signedXml = new xadesjs.SignedXml()
   await signedXml.Sign(algorithm, signingKey, xadesjs.Parse(xml), {
     x509: [pemCertToBase64Der(certificate.certPem)],
+    signingCertificate: pemCertToBase64Der(certificate.certPem),
     // uri: '' must be explicit — xmldsigjs.Reference.Uri defaults to
     // `undefined` and is only serialized when explicitly assigned. Without it
     // the enveloped reference is emitted without a URI attribute at all,
