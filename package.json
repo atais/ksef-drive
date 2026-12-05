@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:ksef": "vitest run --mode ksef --passWithNoTests"
   },
   "dependencies": {
     "@akmf/ksef-fe-invoice-converter": "file:vendor/akmf-ksef-fe-invoice-converter-1.1.48.tgz",
@@ -27,6 +29,7 @@
     "svelte-check": "^4.7.4",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.62.0",
-    "vite": "^8.1.1"
+    "vite": "^8.1.1",
+    "vitest": "^5.1.2"
   }
 }

@@ -28,3 +28,7 @@ dist-ssr
 client_secret_*.json
 .env
 .ksef
+
+# Tests and TypeScript build info
+coverage
+*.tsbuildinfo

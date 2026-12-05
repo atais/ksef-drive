@@ -1,0 +1,21 @@
+import { configDefaults, defineConfig, mergeConfig } from 'vitest/config'
+import viteConfig from './vite.config.ts'
+
+// `npm test` runs the offline tests. `npm run test:ksef` (vitest --mode ksef)
+// runs only the live KSeF test-environment tests.
+const LIVE = 'src/**/*.live.test.ts'
+const OFFLINE = 'src/**/*.test.ts'
+
+export default defineConfig(({ mode }) => {
+  const live = mode === 'ksef'
+  return mergeConfig(
+    viteConfig,
+    defineConfig({
+      test: {
+        environment: 'node',
+        include: [live ? LIVE : OFFLINE],
+        exclude: [...configDefaults.exclude, ...(live ? [] : [LIVE])],
+      },
+    }),
+  )
+})
