@@ -27,7 +27,9 @@ export default defineConfig({
     },
     proxy: {
       '/api/ksef': {
-        target: 'https://api.ksef.mf.gov.pl/v2',
+        // KSEF_ENV=test npm run dev: proxy to the KSeF test environment. Node-only
+        // env, not VITE_*, so it never reaches the browser bundle.
+        target: process.env.KSEF_ENV === 'test' ? 'https://api-test.ksef.mf.gov.pl/v2' : 'https://api.ksef.mf.gov.pl/v2',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/ksef/, ''),
         secure: false,
