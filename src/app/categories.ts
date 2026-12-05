@@ -86,6 +86,15 @@ export function newCategory(name: string, kind: CategoryKind): Category {
   return { key: name.trim(), kind }
 }
 
+// The app files sold and bought invoices into a category of their kind, so the
+// last sold or last bought category stays. 'other' has no minimum.
+export function removalProblem(categories: Category[], key: string): string | null {
+  const category = categories.find((item) => item.key === key)
+  if (!category || category.kind === 'other') return null
+  if (categoriesOfKind(categories, category.kind).length > 1) return null
+  return i18n.t('category.lastOfKind', { kind: kindLabel(category.kind) })
+}
+
 // Older archives have no categories file; they get the defaults. Entries that
 // don't look like categories are dropped rather than crashing the page.
 function sanitize(loaded: unknown): Category[] | null {

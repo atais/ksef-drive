@@ -68,6 +68,7 @@ export const en: Record<keyof typeof pl, string> = {
   'category.nameSlash': 'Name cannot contain / or \\',
   'category.nameDot': 'Name cannot start with a dot',
   'category.nameExists': 'A category with that name already exists',
+  'category.lastOfKind': 'At least one "{kind}" category must stay. Add another one before removing this one',
 
   'files.pickMonth': 'Pick a month',
   'files.pickMonthHint': 'Select a month in the sidebar to see its files',
@@ -180,6 +181,7 @@ export const en: Record<keyof typeof pl, string> = {
   'categoriesStore.failedUpdate': 'Failed to update categories',
   'categoriesStore.failedCount': 'Failed to count files',
   'categoriesStore.notLoaded': 'Categories did not load, so they cannot be changed. Reload the page to try again',
+  'categoriesStore.busy': 'Another change to the categories is still saving. Try again in a moment',
 
   'session.connectDriveFirst': 'Connect Google Drive first',
   'session.connectKsefFirst': 'Connect KSeF first',

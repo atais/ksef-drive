@@ -10,6 +10,7 @@ import {
   defaultCategories,
   kindForRole,
   newCategory,
+  removalProblem,
   resolveCategory,
   validateCategoryName,
   type Category,
@@ -119,5 +120,26 @@ describe('validateCategoryName', () => {
 describe('newCategory', () => {
   it('trims the name and keeps the kind', () => {
     expect(newCategory('  Koszty  ', 'bought')).toEqual({ key: 'Koszty', kind: 'bought' })
+  })
+})
+
+describe('removalProblem', () => {
+  const pair: Category[] = [
+    { key: 'S', kind: 'sold' },
+    { key: 'B', kind: 'bought' },
+    { key: 'B2', kind: 'bought' },
+    { key: 'O', kind: 'other' },
+  ]
+
+  it('refuses the last sold or last bought category, and names its kind', () => {
+    expect(removalProblem(pair, 'S')).toBe('At least one "Sold" category must stay. Add another one before removing this one')
+    expect(removalProblem([pair[0], pair[1], pair[3]], 'B')).toBe(
+      'At least one "Bought" category must stay. Add another one before removing this one'
+    )
+  })
+
+  it('allows removing a category of a kind that still has another, or any other category', () => {
+    expect(removalProblem(pair, 'B')).toBeNull()
+    expect(removalProblem(pair, 'O')).toBeNull()
   })
 })

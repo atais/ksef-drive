@@ -28,6 +28,8 @@ export class CustomCategoriesPage {
   // (null) leaves the question without a number rather than blocking it — the
   // failure itself is already on screen as an error.
   async remove(key: string) {
+    // Refused before the count and the confirm. The button is disabled for these too.
+    if (categoriesStore.removalProblemFor(key)) return
     const files = await categoriesStore.countFiles(key)
     const confirmed = await confirmAction({
       title: i18n.t('customCategories.removeTitle', { key }),

@@ -14,6 +14,7 @@ import {
   defaultCategories,
   loadCategories,
   newCategory,
+  removalProblem,
   saveCategories,
   validateCategoryName,
   type Category,
@@ -53,6 +54,11 @@ export class CategoriesStore {
 
   ofKind(kind: CategoryKind): Category[] {
     return categoriesOfKind(this.categories, kind)
+  }
+
+  // Why this category can't be removed, or null. The page disables its remove button on it.
+  removalProblemFor(key: string): string | null {
+    return removalProblem(this.categories, key)
   }
 
   async load(accessToken: string, configFolderId: string) {
@@ -128,6 +134,13 @@ export class CategoriesStore {
 
   async remove(key: string) {
     this.lastRemoval = null
+    // Refused while another change is in flight: two removals at once would both
+    // pass the minimum check against the same list.
+    const problem = this.task.busy ? i18n.t('categoriesStore.busy') : this.removalProblemFor(key)
+    if (problem) {
+      this.task.error = problem
+      return
+    }
     const next = this.categories.filter((category) => category.key !== key)
 
     await this.mutate(next, async () => {

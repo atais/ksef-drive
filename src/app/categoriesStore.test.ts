@@ -110,3 +110,68 @@ describe('categories store: removal report counts invoices (F6)', () => {
     expect(categoriesStore.lastRemoval).toMatchObject({ files: 2, unfiled: 1 })
   })
 })
+
+describe('categories store: keeps one sold and one bought category (A1)', () => {
+  const ONE_EACH = [
+    { key: '_Sprzedaż', kind: 'sold' },
+    { key: '_Koszty', kind: 'bought' },
+    { key: 'Wyciągi', kind: 'other' },
+  ]
+
+  it('refuses to remove the last sold category, and touches Drive for nothing', async () => {
+    drive.seed(CATEGORIES, JSON.stringify(ONE_EACH))
+    drive.seed('ksef-drive/.config/invoices_db_2026.json', '{}')
+    await categoriesStore.load(TOKEN, config)
+    const before = drive.paths()
+    await categoriesStore.remove('_Sprzedaż')
+    expect(categoriesStore.error).toBe(i18n.t('category.lastOfKind', { kind: i18n.t('category.sold') }))
+    expect(categoriesStore.categories).toEqual(ONE_EACH)
+    expect(drive.paths()).toEqual(before)
+    expect(drive.textAt(CATEGORIES)).toBe(JSON.stringify(ONE_EACH))
+  })
+
+  it('refuses to remove the last bought category', async () => {
+    drive.seed(CATEGORIES, JSON.stringify(ONE_EACH))
+    await categoriesStore.load(TOKEN, config)
+    await categoriesStore.remove('_Koszty')
+    expect(categoriesStore.error).toBe(i18n.t('category.lastOfKind', { kind: i18n.t('category.bought') }))
+    expect(categoriesStore.categories).toEqual(ONE_EACH)
+  })
+
+  it('removes a sold category while another sold one remains', async () => {
+    drive.seed(CATEGORIES, JSON.stringify([{ key: 'Pierwsza', kind: 'sold' }, { key: 'Druga', kind: 'sold' }, { key: '_Koszty', kind: 'bought' }]))
+    drive.seed('ksef-drive/.config/invoices_db_2026.json', '{}')
+    await categoriesStore.load(TOKEN, config)
+    await categoriesStore.remove('Pierwsza')
+    expect(categoriesStore.error).toBeNull()
+    expect(categoriesStore.categories.map((category) => category.key)).toEqual(['Druga', '_Koszty'])
+  })
+
+  it('removes an other category, which has no minimum', async () => {
+    drive.seed(CATEGORIES, JSON.stringify(ONE_EACH))
+    drive.seed('ksef-drive/.config/invoices_db_2026.json', '{}')
+    await categoriesStore.load(TOKEN, config)
+    await categoriesStore.remove('Wyciągi')
+    expect(categoriesStore.error).toBeNull()
+    expect(categoriesStore.categories).toEqual(ONE_EACH.slice(0, 2))
+  })
+
+  // Both calls read the same list. Without the busy check each passes the minimum, and both sold folders are trashed.
+  it('lets only one of two removals of the last two sold categories run at once', async () => {
+    const FILES: Record<string, string> = {
+      Pierwsza: 'ksef-drive/2026/03.2026/Pierwsza/.K1.xml',
+      Druga: 'ksef-drive/2026/03.2026/Druga/.K2.xml',
+    }
+    drive.seed(FILES.Pierwsza, '<xml/>')
+    drive.seed(FILES.Druga, '<xml/>')
+    drive.seed(CATEGORIES, JSON.stringify([{ key: 'Pierwsza', kind: 'sold' }, { key: 'Druga', kind: 'sold' }, { key: '_Koszty', kind: 'bought' }]))
+    drive.seed('ksef-drive/.config/invoices_db_2026.json', '{}')
+    await categoriesStore.load(TOKEN, config)
+    await Promise.all([categoriesStore.remove('Pierwsza'), categoriesStore.remove('Druga')])
+    expect(categoriesStore.error).toBe(i18n.t('categoriesStore.busy'))
+    const [kept] = categoriesStore.ofKind('sold').map((category) => category.key)
+    expect(kept).toBeDefined()
+    expect(drive.paths()).toContain(FILES[kept])
+    expect(JSON.parse(drive.textAt(CATEGORIES)).filter((category: { kind: string }) => category.kind === 'sold')).toHaveLength(1)
+  })
+})

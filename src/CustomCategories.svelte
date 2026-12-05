@@ -44,6 +44,7 @@
 
   <ul class="space-y-2 mb-6">
     {#each categoriesStore.categories as category, index (category.key)}
+      {@const blocked = categoriesStore.removalProblemFor(category.key)}
       <li class="flex items-center gap-3 p-3 bg-gray-50 border border-gray-200 rounded-lg">
         <div class="flex flex-col flex-shrink-0">
           {@render moveButton(category.key, 'up', index === 0)}
@@ -59,8 +60,8 @@
         <button
           type="button"
           onclick={() => page.remove(category.key)}
-          disabled={categoriesStore.locked}
-          title={i18n.t('customCategories.removeCategory')}
+          disabled={categoriesStore.locked || blocked !== null}
+          title={blocked ?? i18n.t('customCategories.removeCategory')}
           aria-label={i18n.t('customCategories.removeCategory')}
           class="btn btn-icon btn-danger"
         >

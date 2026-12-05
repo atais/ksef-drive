@@ -66,6 +66,7 @@ export const pl = {
   'category.nameSlash': 'Nazwa nie może zawierać / ani \\',
   'category.nameDot': 'Nazwa nie może zaczynać się od kropki',
   'category.nameExists': 'Kategoria o tej nazwie już istnieje',
+  'category.lastOfKind': 'Musi zostać co najmniej jedna kategoria typu „{kind}”. Najpierw dodaj kolejną',
 
   'files.pickMonth': 'Wybierz miesiąc',
   'files.pickMonthHint': 'Wybierz miesiąc w panelu bocznym, żeby zobaczyć jego pliki',
@@ -178,6 +179,7 @@ export const pl = {
   'categoriesStore.failedUpdate': 'Nie udało się zaktualizować kategorii',
   'categoriesStore.failedCount': 'Nie udało się policzyć plików',
   'categoriesStore.notLoaded': 'Kategorii nie udało się wczytać, więc nie można ich zmieniać. Odśwież stronę, aby spróbować ponownie',
+  'categoriesStore.busy': 'Trwa zapisywanie zmian w kategoriach. Spróbuj ponownie za chwilę',
 
   'session.connectDriveFirst': 'Najpierw połącz Google Drive',
   'session.connectKsefFirst': 'Najpierw połącz KSeF',

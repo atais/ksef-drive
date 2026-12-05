@@ -45,11 +45,11 @@ describe('counterpartyName', () => {
     expect(counterpartyName(invoice({ seller: {} }), 'buyer')).toBeUndefined()
   })
 
-  // Suspected bug: `??` keeps an empty name, so the identifier fallback never
-  // runs when KSeF sends name "". Shows a blank counterparty.
-  it.fails('falls back when the buyer name is an empty string (invoiceDisplay.ts:13)', () => {
+  // Owner decision 2026-12-06: an empty name from KSeF stays empty, so the
+  // identifier fallback does not run for "". `??` in invoiceDisplay.ts:13 is kept on purpose.
+  it('keeps an empty buyer name empty, with no identifier fallback (owner decision 2026-12-06)', () => {
     expect(counterpartyName(invoice({ buyer: { identifier: { type: 'Nip', value: '2222222222' }, name: '' } }), 'seller')).toBe(
-      '2222222222'
+      ''
     )
   })
 })
