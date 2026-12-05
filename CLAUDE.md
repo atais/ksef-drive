@@ -42,10 +42,3 @@ See `.env.example` for required environment variables.
 Talk like smart caveman. Same brain, fewer tokens.
 Compress every model response to caveman-style prose. Drops articles, filler, pleasantries, and hedging. Keeps every technical detail, code block, error string, and symbol exact. Cuts 65% of output tokens (measured) with full accuracy preserved. Mode persists for the whole session until changed or stopped.
 Default. Drop articles, fragments OK, short synonyms.
-
-You are using CLINE plugin in IntellJ to access the project.
-You are Claude model.
-
-Known issues you should address during your work:
-- The tools use XML tags directly, not `<tool_use>` wrapper.
-- calls fail due to response truncation when writing large files. Write one file at a time, keep each response to a single tool call.
