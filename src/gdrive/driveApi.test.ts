@@ -1,0 +1,419 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as api from './driveApi'
+import { createFakeDrive, type FakeDrive } from '../test/fakeDrive'
+
+const TOKEN = 'test-token'
+let drive: FakeDrive
+
+beforeEach(() => {
+  drive = createFakeDrive(TOKEN)
+  vi.stubGlobal('fetch', drive.fetch)
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  // folderPath() swallows errors, so a request the fake refused would otherwise pass silently.
+  expect(drive.unsupported).toEqual([])
+})
+
+// The q parameter of the last request whose label starts with `label`.
+const qOf = (label: string) => new URLSearchParams(label.slice(label.indexOf('?'))).get('q')
+
+describe('queryFiles', () => {
+  it('joins clauses with " and " and asks for the requested fields only', async () => {
+    drive.seed('ksef/a.xml', '<x/>')
+    const files = await api.queryFiles(TOKEN, ["name='a.xml'", 'trashed=false'])
+    expect(files).toEqual([{ id: expect.any(String), name: 'a.xml' }])
+    expect(Object.keys(files[0]).sort()).toEqual(['id', 'name'])
+    expect(qOf(drive.requests[0])).toBe("name='a.xml' and trashed=false")
+  })
+
+  it.fails('returns every match, not only the first page of 1000 (nextPageToken is dropped, driveApi.ts:55-57)', async () => {
+    for (let i = 0; i < 1001; i++) drive.seed(`big/f${i}.txt`, '')
+    const files = await api.queryFiles(TOKEN, ['trashed=false'])
+    expect(files).toHaveLength(1001)
+  })
+})
+
+describe('listSubfolders', () => {
+  it('lists direct subfolders only, not files, nested folders or trashed ones', async () => {
+    const ksef = drive.seed('ksef')
+    drive.seed('ksef/2024/03')
+    drive.seed('ksef/a.xml', '')
+    await api.deleteFile(TOKEN, drive.seed('ksef/old'))
+    const subfolders = await api.listSubfolders(TOKEN, ksef)
+    expect(subfolders.map(f => f.name)).toEqual(['2024'])
+  })
+})
+
+describe('listFilesOnly', () => {
+  it('lists files directly in the folder, not folders or trashed files', async () => {
+    const ksef = drive.seed('ksef')
+    drive.seed('ksef/a.xml', '1')
+    drive.seed('ksef/2024')
+    await api.deleteFile(TOKEN, drive.seed('ksef/old.xml', '2'))
+    const files = await api.listFilesOnly(TOKEN, ksef)
+    expect(files.map(f => f.name)).toEqual(['a.xml'])
+  })
+})
+
+describe('findFolders', () => {
+  it('finds folders by exact name, under a parent or anywhere in the drive', async () => {
+    const ksef = drive.seed('ksef')
+    const inside = drive.seed('ksef/archive')
+    drive.seed('other/archive')
+    expect((await api.findFolders(TOKEN, 'archive', ksef)).map(f => f.id)).toEqual([inside])
+    expect(await api.findFolders(TOKEN, 'archive')).toHaveLength(2)
+  })
+
+  it('ignores a file with the same name', async () => {
+    const ksef = drive.seed('ksef')
+    drive.seed('ksef/archive', '')
+    expect(await api.findFolders(TOKEN, 'archive', ksef)).toEqual([])
+  })
+
+  it('matches names containing quotes, backslashes and " and " exactly', async () => {
+    const name = `O'Brien \\ and "co"`
+    const parent = drive.seed('ksef')
+    const folder = drive.seed(`ksef/${name}`)
+    expect((await api.findFolders(TOKEN, name, parent)).map(f => f.id)).toEqual([folder])
+    expect((await api.findFolders(TOKEN, name)).map(f => f.id)).toEqual([folder])
+  })
+})
+
+describe('findFilesNamed', () => {
+  it('returns id, name and parents for same-named files, anywhere or in one folder', async () => {
+    const a = drive.seed('a')
+    const b = drive.seed('b')
+    const fromA = drive.seed('a/x.json', '1')
+    drive.seed('b/x.json', '2')
+    const everywhere = await api.findFilesNamed(TOKEN, 'x.json')
+    expect(everywhere).toHaveLength(2)
+    expect(everywhere.find(f => f.id === fromA)?.parents).toEqual([a])
+    expect(Object.keys(everywhere[0]).sort()).toEqual(['id', 'name', 'parents'])
+    expect(await api.findFilesNamed(TOKEN, 'x.json', b)).toHaveLength(1)
+  })
+})
+
+describe('findFile', () => {
+  it('returns null when the folder has no such file', async () => {
+    const ksef = drive.seed('ksef')
+    expect(await api.findFile(TOKEN, ksef, 'nope.json')).toBeNull()
+  })
+
+  it('returns one of the matches when the name is duplicated (Drive gives no order)', async () => {
+    const ksef = drive.seed('ksef')
+    const first = drive.seed('ksef/x.json', '1')
+    const second = drive.seed('ksef/x.json', '2')
+    expect([first, second]).toContain((await api.findFile(TOKEN, ksef, 'x.json'))?.id)
+  })
+
+  it('skips trashed files', async () => {
+    const ksef = drive.seed('ksef')
+    await api.deleteFile(TOKEN, drive.seed('ksef/x.json', '1'))
+    expect(await api.findFile(TOKEN, ksef, 'x.json')).toBeNull()
+  })
+
+  it('also matches a folder with that name, since there is no folder filter (driveApi.ts:83-86)', async () => {
+    const ksef = drive.seed('ksef')
+    const folder = drive.seed('ksef/data')
+    expect((await api.findFile(TOKEN, ksef, 'data'))?.id).toBe(folder)
+  })
+})
+
+describe('ensureFolder', () => {
+  it('creates the folder under the given parent, or under My Drive without one', async () => {
+    const ksef = await api.ensureFolder(TOKEN, 'ksef-drive')
+    await api.ensureFolder(TOKEN, 'years', ksef.id)
+    expect(drive.paths()).toEqual(['ksef-drive/', 'ksef-drive/years/'])
+  })
+
+  it('is idempotent: a second call returns the same folder and creates nothing', async () => {
+    const first = await api.ensureFolder(TOKEN, 'ksef-drive')
+    const second = await api.ensureFolder(TOKEN, 'ksef-drive')
+    expect(second.id).toBe(first.id)
+    expect(drive.paths()).toEqual(['ksef-drive/'])
+  })
+
+  it('concurrent calls for one name share the lookup and create one folder', async () => {
+    const results = await Promise.all([1, 2, 3].map(() => api.ensureFolder(TOKEN, 'ksef-drive')))
+    expect(new Set(results.map(f => f.id)).size).toBe(1)
+    expect(drive.paths()).toEqual(['ksef-drive/'])
+  })
+
+  it('finds again a name that needs escaping instead of creating a duplicate', async () => {
+    const name = `it's \\ "x" and y`
+    const first = await api.ensureFolder(TOKEN, name)
+    const second = await api.ensureFolder(TOKEN, name)
+    expect(second.id).toBe(first.id)
+    expect(drive.paths()).toEqual([`${name}/`])
+  })
+})
+
+describe('deleteFile', () => {
+  it('moves the file to the trash with PATCH trashed:true, never a DELETE', async () => {
+    const id = drive.seed('ksef/x.json', '1')
+    await api.deleteFile(TOKEN, id)
+    expect(drive.paths()).toEqual(['ksef/'])
+    expect(drive.requests.filter(r => r.startsWith('PATCH'))).toHaveLength(1)
+    expect(drive.requests.some(r => r.startsWith('DELETE'))).toBe(false)
+  })
+
+  it('trashing a folder hides everything inside it', async () => {
+    const ksef = drive.seed('ksef')
+    drive.seed('ksef/2024/a.xml', '1')
+    await api.deleteFile(TOKEN, ksef)
+    expect(drive.paths()).toEqual([])
+  })
+
+  it('an unknown id fails with Drive API error 404 and its JSON body', async () => {
+    await expect(api.deleteFile(TOKEN, 'nope')).rejects.toThrow('Drive API error: 404 - ')
+    await expect(api.deleteFile(TOKEN, 'nope')).rejects.toThrow('File not found: nope.')
+  })
+})
+
+describe('moveFile', () => {
+  it('re-parents the file in one PATCH (addParents and removeParents)', async () => {
+    const a = drive.seed('a')
+    const b = drive.seed('b')
+    const id = drive.seed('a/x.json', '1')
+    await api.moveFile(TOKEN, id, a, b)
+    expect(drive.paths()).toEqual(['a/', 'b/', 'b/x.json'])
+  })
+
+  it('refuses a move from a folder the file is not in (403), leaving it where it was', async () => {
+    const id = drive.seed('a/x.json', '1')
+    const b = drive.seed('b')
+    const c = drive.seed('c')
+    await expect(api.moveFile(TOKEN, id, b, c)).rejects.toThrow('Drive API error: 403')
+    expect(drive.paths()).toEqual(['a/', 'a/x.json', 'b/', 'c/'])
+  })
+
+  it('an unknown target folder fails and leaves the file where it was', async () => {
+    const a = drive.seed('a')
+    const id = drive.seed('a/x.json', '1')
+    await expect(api.moveFile(TOKEN, id, a, 'ghost')).rejects.toThrow('Drive API error: 404')
+    expect(drive.paths()).toEqual(['a/', 'a/x.json'])
+  })
+})
+
+describe('downloadFileBlob', () => {
+  it('returns the file content as a Blob', async () => {
+    const id = drive.seed('a/x.txt', 'hello')
+    const blob = await api.downloadFileBlob(TOKEN, id)
+    expect(blob).toBeInstanceOf(Blob)
+    expect(await blob.text()).toBe('hello')
+  })
+})
+
+describe('putTextFile', () => {
+  it('creates the file when absent, with the application/json default type', async () => {
+    const ksef = drive.seed('ksef')
+    await api.putTextFile(TOKEN, ksef, 'categories.json', '[]')
+    expect(drive.textAt('ksef/categories.json')).toBe('[]')
+    expect(drive.entriesAt('ksef/categories.json')[0].mimeType).toBe('application/json')
+  })
+
+  it('updates the existing file in place: same id, still one file', async () => {
+    const ksef = drive.seed('ksef')
+    await api.putTextFile(TOKEN, ksef, 'data.json', 'old')
+    const [before] = drive.entriesAt('ksef/data.json')
+    await api.putTextFile(TOKEN, ksef, 'data.json', 'new')
+    expect(drive.entriesAt('ksef/data.json')).toEqual([before])
+    expect(drive.textAt('ksef/data.json')).toBe('new')
+  })
+
+  it('stores a Blob payload byte for byte and keeps an explicit mime type', async () => {
+    const ksef = drive.seed('ksef')
+    await api.putTextFile(TOKEN, ksef, 'data.bin', new Blob([new Uint8Array([0, 255, 10])]), 'application/octet-stream')
+    expect(drive.bytesAt('ksef/data.bin')).toEqual(new Uint8Array([0, 255, 10]))
+    expect(drive.entriesAt('ksef/data.bin')[0].mimeType).toBe('application/octet-stream')
+  })
+})
+
+describe('uploadFile', () => {
+  it('uploads binary content unchanged and returns only id and name', async () => {
+    const ksef = drive.seed('ksef')
+    const bytes = new Uint8Array([0, 255, 13, 10, 45, 45, 1])
+    const result = await api.uploadFile(TOKEN, ksef, new File([bytes], 'KSeF-1.pdf', { type: 'application/pdf' }))
+    expect(result).toEqual({ id: expect.any(String), name: 'KSeF-1.pdf' })
+    expect(drive.bytesAt('ksef/KSeF-1.pdf')).toEqual(bytes)
+    expect(drive.entriesAt('ksef/KSeF-1.pdf')[0].mimeType).toBe('application/pdf')
+  })
+
+  it('always creates, so same-named files are kept side by side', async () => {
+    const ksef = drive.seed('ksef')
+    const one = await api.uploadFile(TOKEN, ksef, new File(['a'], 'x.pdf'))
+    const two = await api.uploadFile(TOKEN, ksef, new File(['b'], 'x.pdf'))
+    expect(one.id).not.toBe(two.id)
+    expect(drive.entriesAt('ksef/x.pdf')).toHaveLength(2)
+  })
+
+  it('falls back to application/octet-stream when the File has no type', async () => {
+    const ksef = drive.seed('ksef')
+    await api.uploadFile(TOKEN, ksef, new File(['a'], 'raw'))
+    expect(drive.entriesAt('ksef/raw')[0].mimeType).toBe('application/octet-stream')
+  })
+})
+
+describe('folderPath', () => {
+  it('joins the names from My Drive down to the folder', async () => {
+    const id = drive.seed('ksef-drive/2024/03')
+    expect(await api.folderPath(TOKEN, id)).toBe('My Drive / ksef-drive / 2024 / 03')
+  })
+
+  it('starts with … when an ancestor is not readable', async () => {
+    const ksef = drive.seed('ksef-drive')
+    const child = drive.seed('ksef-drive/2024')
+    drive.hideMetadata(ksef)
+    expect(await api.folderPath(TOKEN, child)).toBe('… / 2024')
+  })
+
+  it('starts with … when an ancestor has no parents in its metadata, e.g. a shared folder (driveApi.ts:221)', async () => {
+    const shared = drive.seed('shared-with-me')
+    const child = drive.seed('shared-with-me/2024')
+    drive.hideParents(shared)
+    expect(await api.folderPath(TOKEN, child)).toBe('… / shared-with-me / 2024')
+  })
+
+  it.fails("throws on an auth error instead of showing '…' (driveApi.ts:222-224)", async () => {
+    const id = drive.seed('ksef')
+    await expect(api.folderPath('wrong-token', id)).rejects.toThrow('Drive API error: 401')
+  })
+
+  it.todo('marks a path cut at 20 levels (inferred from driveApi.ts:213-226: no marker when the loop ends; not run)')
+})
+
+describe('deleteFileByName', () => {
+  it('trashes the named file in that folder', async () => {
+    const ksef = drive.seed('ksef')
+    drive.seed('ksef/x.json', '1')
+    await api.deleteFileByName(TOKEN, ksef, 'x.json')
+    expect(drive.paths()).toEqual(['ksef/'])
+  })
+
+  it('does nothing when the file is missing: only the lookup is sent', async () => {
+    const ksef = drive.seed('ksef')
+    const before = drive.requests.length
+    await api.deleteFileByName(TOKEN, ksef, 'missing.json')
+    expect(drive.requests.slice(before).every(r => r.startsWith('GET'))).toBe(true)
+    expect(drive.paths()).toEqual(['ksef/'])
+  })
+})
+
+describe('moveFileByName', () => {
+  it('moves the named file from the source folder to the target', async () => {
+    const a = drive.seed('a')
+    drive.seed('b')
+    drive.seed('a/x.json', '1')
+    await api.moveFileByName(TOKEN, a, drive.seed('b'), 'x.json')
+    expect(drive.paths()).toEqual(['a/', 'b/', 'b/x.json'])
+  })
+
+  it('is a no-op, with no request at all, when source and target are the same folder', async () => {
+    const a = drive.seed('a')
+    drive.seed('a/x.json', '1')
+    const before = drive.requests.length
+    await api.moveFileByName(TOKEN, a, a, 'x.json')
+    expect(drive.requests).toHaveLength(before)
+  })
+
+  it('does nothing when the file is not in the source folder', async () => {
+    const a = drive.seed('a')
+    const b = drive.seed('b')
+    await api.moveFileByName(TOKEN, a, b, 'x.json')
+    expect(drive.paths()).toEqual(['a/', 'b/'])
+  })
+
+  it.fails('does not leave two same-named files when the target already has the name (driveApi.ts:238-247)', async () => {
+    const a = drive.seed('a')
+    const b = drive.seed('b')
+    drive.seed('a/x.json', 'from a')
+    drive.seed('b/x.json', 'already there')
+    await api.moveFileByName(TOKEN, a, b, 'x.json')
+    expect(drive.entriesAt('b/x.json')).toHaveLength(1)
+  })
+})
+
+describe('readJsonFile', () => {
+  it('parses the named file', async () => {
+    const ksef = drive.seed('ksef')
+    drive.seed('ksef/categories.json', JSON.stringify({ a: 1 }))
+    expect(await api.readJsonFile<{ a: number }>(TOKEN, ksef, 'categories.json')).toEqual({ a: 1 })
+  })
+
+  it('returns null when the file does not exist', async () => {
+    const ksef = drive.seed('ksef')
+    expect(await api.readJsonFile(TOKEN, ksef, 'categories.json')).toBeNull()
+  })
+
+  it('throws on malformed JSON (no catch here; callers decide)', async () => {
+    const ksef = drive.seed('ksef')
+    drive.seed('ksef/categories.json', '{not json')
+    await expect(api.readJsonFile(TOKEN, ksef, 'categories.json')).rejects.toThrow(SyntaxError)
+  })
+})
+
+describe('readJsonById', () => {
+  it('parses the file content by id', async () => {
+    const id = drive.seed('ksef/data.json', '[1,2]')
+    expect(await api.readJsonById<number[]>(TOKEN, id)).toEqual([1, 2])
+  })
+
+  it('throws on malformed JSON', async () => {
+    const id = drive.seed('ksef/data.json', '{')
+    await expect(api.readJsonById(TOKEN, id)).rejects.toThrow(SyntaxError)
+  })
+})
+
+describe('writeJsonFile', () => {
+  it('writes 2-space indented JSON and overwrites the same file on the next write', async () => {
+    const ksef = drive.seed('ksef')
+    await api.writeJsonFile(TOKEN, ksef, 'data.json', { a: 1, b: [2] })
+    expect(drive.textAt('ksef/data.json')).toBe(JSON.stringify({ a: 1, b: [2] }, null, 2))
+    await api.writeJsonFile(TOKEN, ksef, 'data.json', { c: 3 })
+    expect(drive.entriesAt('ksef/data.json')).toHaveLength(1)
+    expect(drive.textAt('ksef/data.json')).toBe(JSON.stringify({ c: 3 }, null, 2))
+  })
+})
+
+describe('Drive API errors', () => {
+  it('a bad token surfaces as "Drive API error: 401 - <body>"', async () => {
+    const id = drive.seed('ksef/x.json', '1')
+    await expect(api.deleteFile('wrong-token', id)).rejects.toThrow(/^Drive API error: 401 - .*Invalid Credentials/)
+  })
+
+  it('a file given as parent is refused with 400, creating nothing', async () => {
+    const id = drive.seed('ksef/x.json', '1')
+    await expect(api.putTextFile(TOKEN, id, 'y.json', 'y')).rejects.toThrow('Drive API error: 400')
+    expect(drive.paths()).toEqual(['ksef/', 'ksef/x.json'])
+  })
+})
+
+describe('fake Drive', () => {
+  const auth = { Authorization: `Bearer ${TOKEN}` }
+
+  it('refuses an unsupported q clause, naming method, path and the clause', async () => {
+    const url = 'https://www.googleapis.com/drive/v3/files?' + new URLSearchParams({ q: "modifiedTime > '2020-01-01'", spaces: 'drive', fields: 'files(id)', pageSize: '10' })
+    await expect(drive.fetch(url, { headers: auth })).rejects.toThrow(
+      /^FakeDrive: GET \/drive\/v3\/files\?.*unsupported q clause "modifiedTime > '2020-01-01'"$/
+    )
+    expect(drive.unsupported).toHaveLength(1)
+    drive.unsupported.splice(0)
+  })
+
+  it('refuses a method or path it does not model, naming them (a stray DELETE too)', async () => {
+    for (const method of ['PUT', 'DELETE']) {
+      await expect(drive.fetch('https://www.googleapis.com/drive/v3/files/x', { method, headers: auth })).rejects.toThrow(
+        `FakeDrive: ${method} /drive/v3/files/x: ${method} not modelled`
+      )
+    }
+    drive.unsupported.splice(0)
+  })
+
+  it("refuses a q-string escape other than \\\\ and \\' (a quote() regression fails loudly)", async () => {
+    const url = 'https://www.googleapis.com/drive/v3/files?' + new URLSearchParams({ q: "name='a\\nb'", spaces: 'drive', fields: 'files(id)', pageSize: '10' })
+    await expect(drive.fetch(url, { headers: auth })).rejects.toThrow('unsupported q clause "name=\'a\\nb\'"')
+    drive.unsupported.splice(0)
+  })
+})
