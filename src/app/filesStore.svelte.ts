@@ -30,7 +30,7 @@ export interface FileRow {
   previewable: boolean
   // Drive id of the hidden XML filed next to this PDF, deleted along with it.
   xmlId: string | null
-  // Drive's own viewer, for anything the XML preview can't render (PDFs...).
+  // Drive's own viewer, for files the in-app preview can't show (non-PDFs).
   openUrl: string
   removing: boolean
 }
@@ -89,7 +89,8 @@ export class FilesStore {
       counterparty: (invoice && role ? counterpartyName(invoice, role) : undefined) ?? file.name,
       gross: invoice ? formatAmount(invoice.grossAmount, invoice.currency) : NONE,
       vat: invoice ? formatAmount(invoice.vatAmount, invoice.currency) : NONE,
-      previewable: !!entry,
+      // Any PDF opens in the in-app modal, filed from KSeF or uploaded by hand.
+      previewable: /\.pdf$/i.test(file.name),
       xmlId: null,
       openUrl: `https://drive.google.com/file/d/${file.id}/view`,
       removing: this.task.isBusy(file.id),

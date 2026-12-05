@@ -1,13 +1,9 @@
 // The local invoice database: KSeF invoice metadata plus our own filing
-// decisions, persisted as a single JSON file in the archive's .config folder.
+// decisions, persisted as one JSON file per year in the archive's .config folder.
 // Lives in app/ rather than gdrive/ because it joins both domains.
 
-import { readJsonFile, writeJsonFile } from '../gdrive/driveApi'
+import { listFilesOnly, readJsonById, writeJsonFile } from '../gdrive/driveApi'
 import type { InvoiceMetadata } from '../ksef/invoiceApi'
-import { DEFAULT_CATEGORIES, kindForRole } from './categories'
-import { invoiceRole, type InvoiceRole } from './invoiceFiling'
-
-const DB_FILENAME = 'invoices_db.json'
 
 export interface InvoiceDbEntry {
   metadata: InvoiceMetadata
@@ -21,37 +17,6 @@ export interface InvoiceDbEntry {
 }
 
 export type InvoicesDb = Record<string, InvoiceDbEntry>
-
-// Shape older files were written in: role used to be stored, back when it was
-// decided once at sync time rather than derived from the metadata on every read.
-type StoredEntry = InvoiceDbEntry & { role?: InvoiceRole }
-
-// The category an entry was filed under back when the folder was implied by
-// the role alone. Used to backfill `category` on load.
-export function legacyCategoryForRole(role: InvoiceRole): string {
-  const kind = kindForRole(role)
-  return DEFAULT_CATEGORIES.find((category) => category.kind === kind)!.key
-}
-
-// Brings older files up to the shape above:
-//   - `role` is dropped; it's derived from the metadata now.
-//   - accepted entries that name no folder were filed under the default for
-//     their role, so that name is restored. The stored role is what decided
-//     where the XML actually went, so it's preferred over re-deriving it.
-//   - unaccepted entries may name a category they never filed into; that field
-//     only means something once filed, so it's cleared.
-function migrate(db: Record<string, StoredEntry>, userNip: string): InvoicesDb {
-  const entries = Object.entries(db).map(([ksefNumber, { role, ...entry }]) => [
-    ksefNumber,
-    {
-      ...entry,
-      category: entry.accepted
-        ? entry.category || legacyCategoryForRole(role ?? invoiceRole(entry.metadata, userNip))
-        : null,
-    },
-  ])
-  return Object.fromEntries(entries)
-}
 
 // Returns the entry as it looks once its XML is no longer on Drive. Both
 // flags travel together: `category` only means something while the file is
@@ -76,17 +41,35 @@ export function unfileEntries(db: InvoicesDb, ksefNumbers: string[]): { db: Invo
   return { db: next, unfiled }
 }
 
-// Takes the user's NIP because reading a legacy entry can mean working out
-// which side of its invoice we were on.
-export async function loadInvoicesDb(
-  accessToken: string,
-  configFolderId: string,
-  userNip: string
-): Promise<InvoicesDb> {
-  const db = await readJsonFile<Record<string, StoredEntry>>(accessToken, configFolderId, DB_FILENAME)
-  return db ? migrate(db, userNip) : {}
+// The DB is stored one file per year of the filing month ("monthKey" is
+// "MM.YYYY"), so each file stays small and a new year starts a fresh one.
+const FILE_PATTERN = /^invoices_db_\d{4}\.json$/
+
+export const yearOf = (entry: InvoiceDbEntry) => entry.monthKey.slice(-4)
+
+export async function loadInvoicesDb(accessToken: string, configFolderId: string): Promise<InvoicesDb> {
+  const files = (await listFilesOnly(accessToken, configFolderId)).filter((file) => FILE_PATTERN.test(file.name))
+  const parts = await Promise.all(files.map((file) => readJsonById<InvoicesDb>(accessToken, file.id)))
+  return Object.assign({}, ...parts)
 }
 
-export function saveInvoicesDb(accessToken: string, configFolderId: string, db: InvoicesDb): Promise<void> {
-  return writeJsonFile(accessToken, configFolderId, DB_FILENAME, db)
+// Rewrites the file of each given year from `db`; a year left with no entries
+// is written as an empty file.
+export async function saveInvoicesDb(
+  accessToken: string,
+  configFolderId: string,
+  db: InvoicesDb,
+  years: Iterable<string>
+): Promise<void> {
+  const entries = Object.values(db)
+  await Promise.all(
+    [...years].map((year) =>
+      writeJsonFile(
+        accessToken,
+        configFolderId,
+        `invoices_db_${year}.json`,
+        Object.fromEntries(entries.filter((e) => yearOf(e) === year).map((e) => [e.metadata.ksefNumber, e]))
+      )
+    )
+  )
 }

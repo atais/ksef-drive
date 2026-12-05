@@ -120,11 +120,6 @@ export async function moveFile(
   await driveFetch(accessToken, `${DRIVE_API}/files/${fileId}?${params}`, { method: 'PATCH' })
 }
 
-export async function downloadFileText(accessToken: string, fileId: string): Promise<string> {
-  const response = await driveFetch(accessToken, `${DRIVE_API}/files/${fileId}?alt=media`)
-  return response.text()
-}
-
 export async function downloadFileBlob(accessToken: string, fileId: string): Promise<Blob> {
   const response = await driveFetch(accessToken, `${DRIVE_API}/files/${fileId}?alt=media`)
   return response.blob()
@@ -255,8 +250,11 @@ export async function moveFileByName(
 // so callers can tell "nothing saved yet" apart from "couldn't reach Drive".
 export async function readJsonFile<T>(accessToken: string, folderId: string, filename: string): Promise<T | null> {
   const file = await findFile(accessToken, folderId, filename)
-  if (!file) return null
-  const response = await driveFetch(accessToken, `${DRIVE_API}/files/${file.id}?alt=media`)
+  return file ? readJsonById<T>(accessToken, file.id) : null
+}
+
+export async function readJsonById<T>(accessToken: string, fileId: string): Promise<T> {
+  const response = await driveFetch(accessToken, `${DRIVE_API}/files/${fileId}?alt=media`)
   return response.json()
 }
 
