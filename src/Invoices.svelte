@@ -33,6 +33,8 @@
       <input
         id="to"
         type="date"
+        min={store.from}
+        max={store.maxTo}
         value={store.to}
         oninput={(e) => (store.to = (e.target as HTMLInputElement).value)}
         class="px-3 py-2 text-sm rounded-lg border border-gray-300 bg-white text-gray-900"

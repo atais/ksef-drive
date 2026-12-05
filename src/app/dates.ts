@@ -14,13 +14,22 @@ export function isoMonthsAgo(months: number): string {
   return isoDate(date)
 }
 
-// KSeF caps a single query's date range at 3 months. Given a "from" date,
-// returns the latest "to" date (as yyyy-mm-dd) that still fits that window.
+const MAX_RANGE_DAYS = 100
+
+// KSeF caps a single query's date range at 100 days, counted in UTC. Given a
+// "from" date, returns the latest "to" day (yyyy-mm-dd) that still fits. Sync
+// sends "from" as its start of day and "to" as its end of day (endOfDayUtc), so
+// start day plus 99 more keeps the span under 100 days.
 export function maxToDate(fromValue: string): string {
   const date = new Date(fromValue)
-  date.setMonth(date.getMonth() + 3)
-  date.setDate(date.getDate() - 1)
+  date.setUTCDate(date.getUTCDate() + MAX_RANGE_DAYS - 1)
   return isoDate(date)
+}
+
+// The "to" bound sent to KSeF: the last millisecond of that UTC day, so the
+// day's invoices are included.
+export function endOfDayUtc(day: string): string {
+  return `${day}T23:59:59.999Z`
 }
 
 // Builds a "MM.YYYY" key. The same string names the Drive month folder and

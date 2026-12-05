@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   isoDate,
+  endOfDayUtc,
   isoMonthsAgo,
   maxToDate,
   monthKey,
@@ -54,21 +55,46 @@ describe('isoMonthsAgo', () => {
 })
 
 describe('maxToDate', () => {
-  it('returns three months minus one day from the start', () => {
-    expect(maxToDate('2026-09-06')).toBe('2026-12-05')
-    expect(maxToDate('2026-08-15')).toBe('2026-11-14')
+  // KSeF: the date range is at most 100 days in UTC (open-api.json:17719). The
+  // window counts both ends, so "to" is start + 99 days (inferred: the spec does
+  // not say whether the range is inclusive; 99 fits both readings).
+  it('returns the 100th day counting the start day', () => {
+    expect(maxToDate('2026-09-06')).toBe('2026-12-14')
+    expect(maxToDate('2026-08-15')).toBe('2026-11-22')
   })
 
   it('crosses a year boundary', () => {
-    expect(maxToDate('2026-11-15')).toBe('2027-02-14')
+    expect(maxToDate('2026-11-15')).toBe('2027-02-22')
   })
 
-  // Suspected bug: Nov 30 + 3 months = Feb 30 rolls over to Mar 2, so the
-  // window runs to 2027-03-01, one day past a 3-month window ending 2027-02-28.
-  // Expected value assumes end-of-month clamping; the KSeF rule is UNVERIFIED
-  // (questions/2-ksef-te-reference.md, item 2 not run yet).
-  it.fails('clamps a 30th to the end of a shorter month (dates.ts:21-22)', () => {
-    expect(maxToDate('2026-11-30')).toBe('2027-02-28')
+  it('counts days, so a 30th never rolls over into the next month', () => {
+    expect(maxToDate('2026-11-30')).toBe('2027-03-09')
+  })
+
+  it('counts a leap February', () => {
+    expect(maxToDate('2028-02-01')).toBe('2028-05-10')
+  })
+
+  // Guard: the TZ stub must be live here, or the zone check below passes for nothing.
+  // TZ stub needs the forks pool (vitest.config.ts).
+  // from crosses the New York DST change (Mar 8): a local-time setDate lands on 2026-04-09.
+  it('counts in UTC whatever the local zone', () => {
+    vi.stubEnv('TZ', 'America/New_York')
+    expect(new Date(2026, 11, 5, 20).getTimezoneOffset()).toBe(300)
+    expect(maxToDate('2026-01-01')).toBe('2026-04-10')
+  })
+})
+
+describe('endOfDayUtc', () => {
+  it('is the last millisecond of that UTC day', () => {
+    expect(endOfDayUtc('2026-12-05')).toBe('2026-12-05T23:59:59.999Z')
+  })
+
+  // Sync sends "from" at start of day, so start to end of maxToDate's day must stay under 100 days.
+  it('keeps the widest allowed range under 100 days', () => {
+    const from = '2026-09-06'
+    const span = new Date(endOfDayUtc(maxToDate(from))).getTime() - new Date(from).getTime()
+    expect(span).toBeLessThan(100 * 24 * 60 * 60 * 1000)
   })
 })
 

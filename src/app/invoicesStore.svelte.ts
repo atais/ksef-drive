@@ -6,7 +6,7 @@ import { queryAllInvoicesMetadata, type InvoiceMetadata, type InvoiceQueryDateTy
 import { categoriesStore } from './categoriesStore.svelte'
 import { kindForRole, resolveCategory, type Category } from './categories'
 import { confirmAction } from './confirm.svelte'
-import { isoDate, isoMonthsAgo, maxToDate, monthOptionsForDate } from './dates'
+import { endOfDayUtc, isoDate, isoMonthsAgo, maxToDate, monthOptionsForDate } from './dates'
 import { counterpartyName, formatAmount } from './invoiceDisplay'
 import { i18n } from './i18n.svelte'
 import {
@@ -62,6 +62,8 @@ export class InvoicesStore {
   dateType = $state<InvoiceQueryDateType>('Invoicing')
   from = $state(isoMonthsAgo(3))
   to = $state('')
+  // Latest "to" the picker may offer: the 100-day limit from "from".
+  readonly maxTo = $derived(maxToDate(this.from))
   statusFilter = $state<StatusFilter>('pending')
 
   syncing = $state(false)
@@ -137,12 +139,12 @@ export class InvoicesStore {
     return { rootFolderId, monthKey, category: folder }
   }
 
-  // If today is beyond the 3-month window KSeF allows from the new "from"
-  // date, cap "to" so the range stays queryable.
+  // KSeF allows a 100-day range from "from". Cap "to" only when it runs past
+  // that (an empty "to" counts as today), so a shorter range is never widened.
   setFrom(value: string) {
     this.from = value
     const cap = maxToDate(value)
-    if (isoDate(new Date()) > cap) this.to = cap
+    if ((this.to || isoDate(new Date())) > cap) this.to = cap
   }
 
   load() {
@@ -159,7 +161,7 @@ export class InvoicesStore {
       const fetched = await queryAllInvoicesMetadata(sessionToken, {
         dateType: this.dateType,
         from: new Date(this.from).toISOString(),
-        to: this.to ? new Date(this.to).toISOString() : undefined,
+        to: this.to ? endOfDayUtc(this.to) : undefined,
       })
 
       const next: InvoicesDb = { ...invoicesDb.entries }
