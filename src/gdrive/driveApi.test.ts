@@ -495,3 +495,81 @@ describe('fake Drive', () => {
     drive.unsupported.splice(0)
   })
 })
+
+describe('request timeout (F14)', () => {
+  // AbortSignal.timeout is stood in for by one controller per limit (fake timers do not drive it).
+  // A test fires the limit it wants; fire() is a no-op when no request uses that limit.
+  const timeouts = new Map<number, AbortController>()
+  const fire = (ms: number) => timeouts.get(ms)?.abort(new DOMException('timed out', 'TimeoutError'))
+  const stubTimeouts = () =>
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const controller = new AbortController()
+      timeouts.set(ms, controller)
+      return controller.signal
+    })
+  const flush = () => new Promise((done) => setTimeout(done, 0))
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    timeouts.clear()
+  })
+
+  // Never answers; rejects only when its signal aborts, as fetch does.
+  const hang = (_input: RequestInfo | URL, init?: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      const signal = init?.signal
+      signal?.addEventListener('abort', () => reject(signal.reason))
+    })
+
+  // Listings answer with these files; every other call (upload, PATCH) hangs.
+  const listingsOnly = (files: { id: string; name: string }[]) => (input: RequestInfo | URL, init?: RequestInit) =>
+    init?.method && init.method !== 'GET'
+      ? hang(input, init)
+      : Promise.resolve(new Response(JSON.stringify({ files }), { status: 200 }))
+
+  // Once the upload is in flight: still pending at 60 s, failed with the 10 min error at 10 min.
+  async function expectUploadNotCutAt60s(run: () => Promise<unknown>) {
+    stubTimeouts()
+    let error: string | undefined
+    const pending = run().then(
+      () => undefined,
+      (failure: Error) => {
+        error = failure.message
+      }
+    )
+    await flush()
+    fire(60_000)
+    await flush()
+    expect(error).toBeUndefined()
+    fire(600_000)
+    await pending
+    expect(error).toBe('Drive request timed out after 600 s')
+    expect(AbortSignal.timeout).toHaveBeenLastCalledWith(600_000)
+  }
+
+  it('gives up on a listing that never answers, after 60 s, with a clear error', async () => {
+    stubTimeouts()
+    vi.stubGlobal('fetch', hang)
+    const failed = expect(api.listFilesOnly(TOKEN, 'parent')).rejects.toThrow('Drive request timed out after 60 s')
+    fire(60_000)
+    await failed
+    expect(AbortSignal.timeout).toHaveBeenCalledWith(60_000)
+  })
+
+  it('does not cut a user-file upload short at 60 s', async () => {
+    vi.stubGlobal('fetch', hang)
+    await expectUploadNotCutAt60s(() =>
+      api.uploadFile(TOKEN, 'parent', new File(['%PDF-1.4'], 'faktura.pdf', { type: 'application/pdf' }))
+    )
+  })
+
+  it('does not cut a putTextFile create (multipart) short at 60 s', async () => {
+    vi.stubGlobal('fetch', listingsOnly([]))
+    await expectUploadNotCutAt60s(() => api.putTextFile(TOKEN, 'parent', 'faktura.xml', '<x/>'))
+  })
+
+  it('does not cut a putTextFile overwrite (media PATCH) short at 60 s', async () => {
+    vi.stubGlobal('fetch', listingsOnly([{ id: 'file-1', name: 'faktura.xml' }]))
+    await expectUploadNotCutAt60s(() => api.putTextFile(TOKEN, 'parent', 'faktura.xml', '<x/>'))
+  })
+})

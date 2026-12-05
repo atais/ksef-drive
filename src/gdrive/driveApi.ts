@@ -14,11 +14,29 @@ export interface DriveFile {
   parents?: string[]
 }
 
-async function driveFetch(accessToken: string, url: string, init: RequestInit = {}): Promise<Response> {
-  const response = await fetch(url, {
-    ...init,
-    headers: { Authorization: `Bearer ${accessToken}`, ...init.headers },
-  })
+// A request that hits its limit fails instead of holding the caller (and every write queued behind it)
+// forever. Listings and JSON calls get 60 s; uploads of user files and PDFs (any size) get 10 min.
+const DRIVE_TIMEOUT_MS = 60_000
+const DRIVE_UPLOAD_TIMEOUT_MS = 10 * 60_000
+
+async function driveFetch(
+  accessToken: string,
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = DRIVE_TIMEOUT_MS
+): Promise<Response> {
+  const timeout = AbortSignal.timeout(timeoutMs)
+  let response: Response
+  try {
+    response = await fetch(url, {
+      ...init,
+      signal: timeout,
+      headers: { Authorization: `Bearer ${accessToken}`, ...init.headers },
+    })
+  } catch (error) {
+    if (timeout.aborted) throw new Error(`Drive request timed out after ${timeoutMs / 1000} s`, { cause: error })
+    throw error
+  }
 
   if (!response.ok) {
     const body = await response.text().catch(() => '')
@@ -175,7 +193,7 @@ export async function putTextFile(
           method: 'PATCH',
           headers: { 'Content-Type': mimeType },
           body: content,
-        })
+        }, DRIVE_UPLOAD_TIMEOUT_MS)
       )
     )
     return
@@ -194,7 +212,7 @@ export async function putTextFile(
     method: 'POST',
     headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
     body,
-  })
+  }, DRIVE_UPLOAD_TIMEOUT_MS)
 }
 
 // Uploads a browser File (any type, binary-safe) into a folder. Always creates:
@@ -214,7 +232,7 @@ export async function uploadFile(accessToken: string, folderId: string, file: Fi
     method: 'POST',
     headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
     body,
-  })
+  }, DRIVE_UPLOAD_TIMEOUT_MS)
   return response.json()
 }
 

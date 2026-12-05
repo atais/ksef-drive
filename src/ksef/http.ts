@@ -31,16 +31,28 @@ function exceptionCodeOf(body: string): number | undefined {
   }
 }
 
+// Generous for signing and polling calls. A request that hits it fails instead of hanging the login or a
+// logout that waits on it.
+const KSEF_TIMEOUT_MS = 30_000
+
 // KSeF puts the useful part of a failure in the response body (exception
 // codes, Polish-language detail), so it always gets folded into the error.
 export async function ksefFetch(path: string, { token, headers, ...init }: KsefRequest = {}): Promise<Response> {
-  const response = await fetch(`${KSEF_API}${path}`, {
-    ...init,
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...headers,
-    },
-  })
+  const timeout = AbortSignal.timeout(KSEF_TIMEOUT_MS)
+  let response: Response
+  try {
+    response = await fetch(`${KSEF_API}${path}`, {
+      ...init,
+      signal: timeout,
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
+      },
+    })
+  } catch (error) {
+    if (timeout.aborted) throw new Error(`KSEF request timed out after ${KSEF_TIMEOUT_MS / 1000} s`, { cause: error })
+    throw error
+  }
 
   if (!response.ok) {
     const body = await response.text().catch(() => '')

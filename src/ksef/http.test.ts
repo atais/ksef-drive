@@ -108,3 +108,27 @@ describe('ksefFetch errors', () => {
     await expect(ksefFetch('/a')).rejects.toMatchObject({ status: 502, message: 'KSEF 502 - gateway down' })
   })
 })
+
+describe('ksefFetch timeout (F14)', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  // Never answers; rejects only when its signal aborts, as fetch does.
+  const hang = (_input: RequestInfo | URL, init?: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      const signal = init?.signal
+      signal?.addEventListener('abort', () => reject(signal.reason))
+    })
+
+  // Before the fix: no signal, so the call waited forever and this test never settled. AbortSignal.timeout
+  // is stood in for by a controller (fake timers do not drive it); the test fires the timeout itself.
+  it('gives up on a KSeF request that never answers, after 30 s, with a clear error', async () => {
+    const timeout = new AbortController()
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal)
+    fetchMock.mockImplementation(hang)
+    const { ksefFetch } = await loadHttp(false)
+    const failed = expect(ksefFetch('/a')).rejects.toThrow('KSEF request timed out after 30 s')
+    timeout.abort(new DOMException('timed out', 'TimeoutError'))
+    await failed
+    expect(AbortSignal.timeout).toHaveBeenCalledWith(30_000)
+  })
+})
