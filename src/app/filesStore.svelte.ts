@@ -10,7 +10,7 @@ import { errorMessage } from './errors'
 import { folderTree } from './folderTree.svelte'
 import { i18n } from './i18n.svelte'
 import { counterpartyName, formatAmount } from './invoiceDisplay'
-import { invoiceRole, isInvoiceXml, ksefNumberFromFilename } from './invoiceFiling'
+import { invoiceFilename, invoiceRole, ksefNumberFromFilename } from './invoiceFiling'
 import { invoicesDb } from './invoicesDbStore.svelte'
 import { session } from './session.svelte'
 import { TaskState } from './task.svelte'
@@ -28,6 +28,8 @@ export interface FileRow {
   gross: string
   vat: string
   previewable: boolean
+  // Drive id of the hidden XML filed next to this PDF, deleted along with it.
+  xmlId: string | null
   // Drive's own viewer, for anything the XML preview can't render (PDFs...).
   openUrl: string
   removing: boolean
@@ -61,11 +63,17 @@ export class FilesStore {
   // One flat list in category order, newest first within a category (rows with
   // no issue date, i.e. not from KSeF, sort last).
   readonly rows: FileRow[] = $derived(
-    this.folders.flatMap((section) =>
-      section.files
-        .map((file) => this.toRow(file, section.category))
+    this.folders.flatMap((section) => {
+      const ids = new Map(section.files.map((f) => [f.name, f.id]))
+      // Dot-files are the app's own copies (the invoice XML), not rows.
+      return section.files
+        .filter((file) => !file.name.startsWith('.'))
+        .map((file) => ({
+          ...this.toRow(file, section.category),
+          xmlId: ids.get(invoiceFilename(ksefNumberFromFilename(file.name))) ?? null,
+        }))
         .sort(newestFirst)
-    )
+    })
   )
 
   private toRow(file: DriveFile, category: Category): FileRow {
@@ -81,7 +89,8 @@ export class FilesStore {
       counterparty: (invoice && role ? counterpartyName(invoice, role) : undefined) ?? file.name,
       gross: invoice ? formatAmount(invoice.grossAmount, invoice.currency) : NONE,
       vat: invoice ? formatAmount(invoice.vatAmount, invoice.currency) : NONE,
-      previewable: isInvoiceXml(file.name),
+      previewable: !!entry,
+      xmlId: null,
       openUrl: `https://drive.google.com/file/d/${file.id}/view`,
       removing: this.task.isBusy(file.id),
     }
@@ -126,9 +135,11 @@ export class FilesStore {
         const { accessToken } = session.requireDrive()
         const filed = invoicesDb.entryForFilename(file.name)
         await deleteFile(accessToken, file.id)
+        const xmlId = this.rows.find((row) => row.file.id === file.id)?.xmlId
+        if (xmlId) await deleteFile(accessToken, xmlId)
         this.folders = this.folders.map((section) => ({
           ...section,
-          files: section.files.filter((candidate) => candidate.id !== file.id),
+          files: section.files.filter((candidate) => candidate.id !== file.id && candidate.id !== xmlId),
         }))
         if (filed) await invoicesDb.unfile([ksefNumberFromFilename(file.name)])
       },

@@ -11,6 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@akmf/ksef-fe-invoice-converter": "file:vendor/akmf-ksef-fe-invoice-converter-1.1.48.tgz",
     "node-forge": "^1.4.0",
     "svelte-hero-icons": "^5.2.0",
     "xadesjs": "^2.6.7"

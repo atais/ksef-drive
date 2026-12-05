@@ -125,6 +125,11 @@ export async function downloadFileText(accessToken: string, fileId: string): Pro
   return response.text()
 }
 
+export async function downloadFileBlob(accessToken: string, fileId: string): Promise<Blob> {
+  const response = await driveFetch(accessToken, `${DRIVE_API}/files/${fileId}?alt=media`)
+  return response.blob()
+}
+
 // In-flight lock keyed by parent+name so concurrent callers await the same
 // search/create instead of racing each other into creating duplicate folders.
 const ensureFolderLocks = new Map<string, Promise<DriveFile>>()
@@ -147,14 +152,14 @@ export async function ensureFolder(accessToken: string, name: string, parentId?:
   }
 }
 
-// Writes a text file into a folder, replacing any existing file of the same
-// name. Drive happily keeps same-named siblings, so an explicit lookup is the
+// Writes a file (text or binary) into a folder, replacing any existing file of
+// the same name. Drive happily keeps same-named siblings, so an explicit lookup is the
 // only way to get overwrite semantics.
 export async function putTextFile(
   accessToken: string,
   folderId: string,
   filename: string,
-  content: string,
+  content: string | Blob,
   mimeType = 'application/json'
 ): Promise<void> {
   const existing = await findFile(accessToken, folderId, filename)
@@ -169,14 +174,13 @@ export async function putTextFile(
   }
 
   const boundary = '-------314159265358979323846'
-  const body =
-    `\r\n--${boundary}\r\n` +
-    'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
-    JSON.stringify({ name: filename, parents: [folderId] }) +
-    `\r\n--${boundary}\r\n` +
-    `Content-Type: ${mimeType}\r\n\r\n` +
-    content +
-    `\r\n--${boundary}--`
+  const body = new Blob([
+    `\r\n--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,
+    JSON.stringify({ name: filename, parents: [folderId] }),
+    `\r\n--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n`,
+    content,
+    `\r\n--${boundary}--`,
+  ])
 
   await driveFetch(accessToken, `${UPLOAD_API}/files?uploadType=multipart`, {
     method: 'POST',

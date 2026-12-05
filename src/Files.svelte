@@ -4,14 +4,14 @@
   import { kindBadge } from './app/categoryStyle'
   import { categoriesStore } from './app/categoriesStore.svelte'
   import { filesStore } from './app/filesStore.svelte'
-  import { drivePreview } from './app/invoicePreview.svelte'
+  import { PdfPreview, drivePdf } from './app/invoicePreview.svelte'
   import { navigation } from './app/navigation.svelte'
   import { i18n } from './app/i18n.svelte'
   import ErrorBanner from './ErrorBanner.svelte'
-  import InvoicePreviewModal from './InvoicePreviewModal.svelte'
+  import PdfPreviewModal from './PdfPreviewModal.svelte'
   import Spinner from './Spinner.svelte'
 
-  const preview = drivePreview()
+  const preview = new PdfPreview()
 
   // Upload goes to one chosen category; defaults to the first until picked.
   let uploadCategory = $state('')
@@ -119,7 +119,7 @@
                     {#if row.previewable}
                       <button
                         type="button"
-                        onclick={() => preview.open(row.file.id)}
+                        onclick={() => preview.open(row.file.id, drivePdf(row.file.id))}
                         title={i18n.t('files.previewInvoice')}
                         aria-label={i18n.t('files.previewInvoice')}
                         class="btn btn-icon btn-ghost"
@@ -161,4 +161,4 @@
   {/if}
 </div>
 
-<InvoicePreviewModal {preview} />
+<PdfPreviewModal {preview} />

@@ -4,6 +4,7 @@
 
 import { deleteFileByName, moveFileByName, putTextFile } from '../gdrive/driveApi'
 import { downloadInvoiceXml, type InvoiceMetadata } from '../ksef/invoiceApi'
+import { renderInvoicePdf } from '../ksef/invoicePdf'
 import { sameNip } from '../ksef/nip'
 import { ensureCategoryFolder } from './archive'
 import { monthKeyOf, parseMonthKey } from './dates'
@@ -31,22 +32,20 @@ export function invoiceMonthKey(invoice: InvoiceMetadata): string {
   return monthKeyOf(Number.isNaN(date.getTime()) ? new Date() : date)
 }
 
-const XML_EXTENSION = /\.xml$/i
-
+// The XML is the machine copy, so it is dot-prefixed to stay out of the way;
+// the PDF is what the user sees.
 export function invoiceFilename(ksefNumber: string): string {
-  return `${ksefNumber}.xml`
+  return `.${ksefNumber}.xml`
 }
 
-// Whether a file on Drive is a filed invoice, i.e. something the preview can
-// be asked to render.
-export function isInvoiceXml(filename: string): boolean {
-  return XML_EXTENSION.test(filename)
+// The PDF visualisation filed next to the XML.
+export function invoicePdfFilename(ksefNumber: string): string {
+  return `${ksefNumber}.pdf`
 }
 
-// Strips the .xml extension a filed invoice was saved under to recover its
-// ksefNumber, the invoicesDb key.
+// Recovers the ksefNumber, the invoicesDb key, from either filed file's name.
 export function ksefNumberFromFilename(filename: string): string {
-  return filename.replace(XML_EXTENSION, '')
+  return filename.replace(/^\./, '').replace(/\.(xml|pdf)$/i, '')
 }
 
 // Resolves (creating if needed) the folder an invoice files into.
@@ -62,7 +61,8 @@ function resolveFilingFolder(accessToken: string, target: FilingTarget): Promise
   )
 }
 
-// Downloads the invoice XML from KSeF and writes it to its filing folder.
+// Downloads the invoice XML from KSeF and writes it, plus its PDF
+// visualisation, to its filing folder.
 export async function fileInvoice(
   accessToken: string,
   sessionToken: string,
@@ -71,13 +71,17 @@ export async function fileInvoice(
 ): Promise<void> {
   const folderId = await resolveFilingFolder(accessToken, target)
   const xml = await downloadInvoiceXml(sessionToken, ksefNumber)
+  // PDF first: if rendering fails nothing is filed and the user can retry.
+  const pdf = await renderInvoicePdf(xml, ksefNumber)
   await putTextFile(accessToken, folderId, invoiceFilename(ksefNumber), xml, 'application/xml')
+  await putTextFile(accessToken, folderId, invoicePdfFilename(ksefNumber), pdf, 'application/pdf')
 }
 
-// Deletes an invoice's filed XML from its category folder, if it is there.
+// Deletes an invoice's filed XML and PDF from its category folder, if there.
 export async function unfileInvoice(accessToken: string, ksefNumber: string, target: FilingTarget): Promise<void> {
   const folderId = await resolveFilingFolder(accessToken, target)
   await deleteFileByName(accessToken, folderId, invoiceFilename(ksefNumber))
+  await deleteFileByName(accessToken, folderId, invoicePdfFilename(ksefNumber))
 }
 
 // Moves an already-filed invoice between slots. Without this the old copy
@@ -93,4 +97,5 @@ export async function refileInvoice(
     resolveFilingFolder(accessToken, to),
   ])
   await moveFileByName(accessToken, fromFolderId, toFolderId, invoiceFilename(ksefNumber))
+  await moveFileByName(accessToken, fromFolderId, toFolderId, invoicePdfFilename(ksefNumber))
 }

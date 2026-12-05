@@ -18,7 +18,7 @@ export class InvoicesDbStore {
     return this.entries[ksefNumber]
   }
 
-  // Filed invoices are saved as "<ksefNumber>.xml", so a Drive filename is
+  // Filed invoices are saved as "<ksefNumber>.pdf", so a Drive filename is
   // enough to find the entry it came from.
   entryForFilename(filename: string): InvoiceDbEntry | undefined {
     return this.get(ksefNumberFromFilename(filename))

@@ -2,15 +2,15 @@
   import { Icon, Trash, ArrowPath, Check, Eye, EyeSlash, DocumentMagnifyingGlass } from 'svelte-hero-icons'
   import { kindForRole } from './app/categories'
   import { kindBadge, kindSelect } from './app/categoryStyle'
-  import { ksefPreview } from './app/invoicePreview.svelte'
+  import { PdfPreview, ksefPdf } from './app/invoicePreview.svelte'
   import { InvoicesStore, statusFilters, type StatusFilter } from './app/invoicesStore.svelte'
   import { i18n } from './app/i18n.svelte'
   import ErrorBanner from './ErrorBanner.svelte'
-  import InvoicePreviewModal from './InvoicePreviewModal.svelte'
+  import PdfPreviewModal from './PdfPreviewModal.svelte'
   import Spinner from './Spinner.svelte'
 
   const store = new InvoicesStore()
-  const preview = ksefPreview()
+  const preview = new PdfPreview()
   const STATUS_FILTERS = $derived(statusFilters())
 
   void store.load()
@@ -98,7 +98,7 @@
                 <div class="flex items-center justify-center">
                   <button
                     type="button"
-                    onclick={() => preview.open(row.invoice.ksefNumber)}
+                    onclick={() => preview.open(row.invoice.ksefNumber, ksefPdf(row.invoice.ksefNumber))}
                     title={i18n.t('invoices.previewInvoice')}
                     aria-label={i18n.t('invoices.previewInvoice')}
                     class="btn btn-icon btn-ghost"
@@ -203,4 +203,4 @@
   {/if}
 </div>
 
-<InvoicePreviewModal {preview} />
+<PdfPreviewModal {preview} />
