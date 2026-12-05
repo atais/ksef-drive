@@ -63,9 +63,8 @@ describe('unfileEntries', () => {
     expect(db.A.accepted).toBe(true)
   })
 
-  // Suspected bug: each listed key is counted, so a duplicate key counts twice
-  // (invoicesDb.ts:38). Count of unfiled invoices is 1, not 2.
-  it.fails('counts a duplicated key once (invoicesDb.ts:38)', () => {
+  // F6 (item 3 bug 8): K1.pdf and .K1.xml both name K1, so one invoice is listed twice; it is one invoice.
+  it('counts a duplicated key once (F6)', () => {
     expect(unfileEntries(db, ['A', 'A']).unfiled).toBe(1)
   })
 })

@@ -31,7 +31,8 @@ export function unfileEntries(db: InvoicesDb, ksefNumbers: string[]): { db: Invo
   const next: InvoicesDb = { ...db }
   let unfiled = 0
 
-  for (const ksefNumber of ksefNumbers) {
+  // A file list can name one invoice twice (K1.pdf and .K1.xml): count it once.
+  for (const ksefNumber of new Set(ksefNumbers)) {
     const entry = next[ksefNumber]
     if (!entry) continue
     next[ksefNumber] = unfiledEntry(entry)

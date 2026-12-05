@@ -102,3 +102,18 @@ describe('categories store: removing a category (F11)', () => {
     expect(categoriesStore.error).toBeTruthy()
   })
 })
+
+describe('categories store: removal report counts invoices (F6)', () => {
+  const CAT = 'ksef-drive/2026/03.2026/_Koszty'
+
+  // One filed invoice = one XML and one PDF in the folder; both map to K1.
+  it('reports one unfiled invoice, not two, for an invoice with an XML and a PDF in the folder', async () => {
+    drive.seed(`${CAT}/.K1.xml`, '<xml/>')
+    drive.seed(`${CAT}/K1.pdf`, '%PDF')
+    const entry = { metadata: { ksefNumber: 'K1' }, accepted: true, ignored: false, monthKey: '03.2026', category: '_Koszty' }
+    drive.seed('ksef-drive/.config/invoices_db_2026.json', JSON.stringify({ K1: entry }))
+    await categoriesStore.load(TOKEN, config)
+    await categoriesStore.remove('_Koszty')
+    expect(categoriesStore.lastRemoval).toMatchObject({ files: 2, unfiled: 1 })
+  })
+})
