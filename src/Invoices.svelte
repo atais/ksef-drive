@@ -43,7 +43,7 @@
     <button
       type="button"
       onclick={() => store.sync()}
-      disabled={store.syncing || !store.dbLoaded}
+      disabled={store.syncing || !store.dbLoaded || !store.from}
       class="btn btn-sm btn-primary"
     >
       {store.syncing ? i18n.t('invoices.syncing') : i18n.t('invoices.sync')}

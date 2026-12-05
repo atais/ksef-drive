@@ -71,6 +71,26 @@ function holdAll(): () => void {
   return release
 }
 
+describe('invoices page: "from" date (F4)', () => {
+  it('clearing "from" empties it and keeps "to": no range, so nothing to cap (M2)', () => {
+    const store = new InvoicesStore()
+    store.to = '2026-03-01'
+    expect(() => store.setFrom('')).not.toThrow()
+    expect(store.from).toBe('')
+    expect(store.to).toBe('2026-03-01')
+    expect(store.maxTo).toBe('')
+  })
+
+  it('a valid "from" caps a "to" that runs past its 100-day range', () => {
+    const store = new InvoicesStore()
+    store.to = '2026-12-31'
+    store.setFrom('2026-01-01')
+    expect(store.from).toBe('2026-01-01')
+    expect(store.to).toBe('2026-04-10')
+    expect(store.maxTo).toBe('2026-04-10')
+  })
+})
+
 describe('invoices page: unaccept, ignore and move need a loaded DB (F1)', () => {
   // A filed invoice, so each action would otherwise reach Drive. The guard must refuse before any Drive call.
   const filed = {

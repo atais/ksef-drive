@@ -22,6 +22,8 @@ const MAX_RANGE_DAYS = 100
 // start day plus 99 more keeps the span under 100 days.
 export function maxToDate(fromValue: string): string {
   const date = new Date(fromValue)
+  // A cleared or partial "from" has no range yet, so there is no cap.
+  if (Number.isNaN(date.getTime())) return ''
   date.setUTCDate(date.getUTCDate() + MAX_RANGE_DAYS - 1)
   return isoDate(date)
 }

@@ -83,6 +83,12 @@ describe('maxToDate', () => {
     expect(new Date(2026, 11, 5, 20).getTimezoneOffset()).toBe(300)
     expect(maxToDate('2026-01-01')).toBe('2026-04-10')
   })
+
+  // F4: a cleared "from" date input is '' (or a partial value): the Invalid Date threw RangeError.
+  it('returns an empty string for an empty or unparsable start instead of throwing (F4)', () => {
+    expect(maxToDate('')).toBe('')
+    expect(maxToDate('2026-13-45')).toBe('')
+  })
 })
 
 describe('endOfDayUtc', () => {

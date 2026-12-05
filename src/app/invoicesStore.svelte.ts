@@ -143,10 +143,11 @@ export class InvoicesStore {
 
   // KSeF allows a 100-day range from "from". Cap "to" only when it runs past
   // that (an empty "to" counts as today), so a shorter range is never widened.
+  // A cleared "from" has no range, so there is nothing to cap (maxToDate: '').
   setFrom(value: string) {
     this.from = value
     const cap = maxToDate(value)
-    if ((this.to || isoDate(new Date())) > cap) this.to = cap
+    if (cap && (this.to || isoDate(new Date())) > cap) this.to = cap
   }
 
   load() {
