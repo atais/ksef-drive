@@ -47,6 +47,17 @@ interface AuthStatusResponse {
 const STATUS_IN_PROGRESS = 100
 const STATUS_SUCCESS = 200
 
+// The auth operation ended without success. `code` is KSeF's status code
+// (415 no permissions, 450 bad token, 460 bad certificate, ...).
+export class KsefAuthError extends Error {
+  readonly code: number
+
+  constructor(code: number, message: string) {
+    super(message)
+    this.code = code
+  }
+}
+
 function getChallenge(): Promise<ChallengeResponse> {
   return ksefFetchJson<ChallengeResponse>('/auth/challenge', { method: 'POST' })
 }
@@ -88,7 +99,7 @@ export async function authenticateWithKsef(credentials: KsefCredentials): Promis
 
   if (status.status.code !== STATUS_SUCCESS) {
     const details = status.status.details?.length ? ` - ${status.status.details.join('; ')}` : ''
-    throw new Error(`KSEF auth failed: ${status.status.description}${details}`)
+    throw new KsefAuthError(status.status.code, `KSEF auth failed: ${status.status.description}${details}`)
   }
 
   return ksefFetchJson<KsefAccessTokenResponse>('/auth/token/redeem', {

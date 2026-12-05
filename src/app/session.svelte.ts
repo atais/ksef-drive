@@ -13,7 +13,7 @@ import {
 } from '../gdrive/googleAuth'
 import { deleteFileByName, folderPath, readJsonFile, writeJsonFile, type DriveFile } from '../gdrive/driveApi'
 import { pickFolder } from '../gdrive/folderPicker'
-import { authenticateWithKsef, type KsefCredentials } from '../ksef/ksefAuth'
+import { authenticateWithKsef, KsefAuthError, type KsefCredentials } from '../ksef/ksefAuth'
 import { ensureArchiveRoot, ensureConfigFolder, ensureYearFolders } from './archive'
 import { archiveSettings } from './archiveSettings.svelte'
 import { categoriesStore } from './categoriesStore.svelte'
@@ -37,19 +37,21 @@ export interface DriveContext {
   configFolderId: string
 }
 
+// Kept in sessionStorage: gone when the tab closes, and never holding KSeF
+// credentials (they are read from Drive on every restore).
 interface StoredSession {
   accessToken: string
   user: GoogleUser
   configFolderId: string
-  ksefCredentials: KsefCredentials | null
 }
 
 // A KSeF auth failure is either "your permissions are wrong, keep the
 // credentials and let the user fix them" or "these credentials are bad, drop
-// them". Anything else we surface but leave the session alone.
-function isInvalidCredentialsError(message: string): boolean {
-  if (message.includes('403') && message.includes('missing-permissions')) return false
-  return message.includes('401') || message.includes('KSEF auth failed')
+// them". Only the auth operation's verdict that the certificate is bad (status
+// 460) drops them. A 401 is the short-lived operation token failing, and
+// permission problems (415), server errors and network failures keep them.
+function isInvalidCredentialsError(error: unknown): boolean {
+  return error instanceof KsefAuthError && error.code === 460
 }
 
 export class Session {
@@ -59,6 +61,9 @@ export class Session {
   rootFolderId = $state<string | null>(null)
   ksefCredentials = $state<KsefCredentials | null>(null)
   ksefSessionToken = $state<string | null>(null)
+
+  // Why the last KSeF connection attempt failed; null once connected.
+  ksefError = $state<string | null>(null)
 
   // The Drive folder the user picked as the archive root, if any. Kept in
   // localStorage rather than the archive itself, since it has to be known
@@ -115,9 +120,8 @@ export class Session {
       accessToken: this.accessToken,
       user: this.user,
       configFolderId: this.configFolderId,
-      ksefCredentials: this.ksefCredentials,
     }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
   }
 
   // Resolves the archive root and its .config folder (both idempotent
@@ -165,7 +169,9 @@ export class Session {
 
   async restore() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY)
+      // Earlier versions kept the whole session, KSeF key included, in localStorage. Drop that copy.
+      localStorage.removeItem(STORAGE_KEY)
+      const raw = sessionStorage.getItem(STORAGE_KEY)
       if (!raw) return
 
       const stored: StoredSession = JSON.parse(raw)
@@ -174,14 +180,13 @@ export class Session {
       } catch (error) {
         // Keep the stored session on a transient failure so a reload can
         // retry; only a rejected token warrants signing the user out.
-        if (isRejectedToken(error)) localStorage.removeItem(STORAGE_KEY)
+        if (isRejectedToken(error)) sessionStorage.removeItem(STORAGE_KEY)
         throw error
       }
 
       this.accessToken = stored.accessToken
       this.user = stored.user
       this.configFolderId = stored.configFolderId
-      this.ksefCredentials = stored.ksefCredentials
 
       await this.openArchive(stored.accessToken)
       // The archive's .config is the source of truth; the stored copy can be
@@ -223,7 +228,7 @@ export class Session {
   // let finish first: the reload would abort them and their filing would be lost.
   async logout() {
     await invoicesDb.idle()
-    localStorage.removeItem(STORAGE_KEY)
+    sessionStorage.removeItem(STORAGE_KEY)
     this.user = null
     this.accessToken = null
     this.configFolderId = null
@@ -247,6 +252,9 @@ export class Session {
       this.ksefCredentials = credentials
       this.persist()
       await this.authenticateKsef(credentials)
+      // Credentials KSeF rejected were discarded: throw so the form shows the
+      // error and does not navigate on as if they were saved.
+      if (this.ksefError && !this.ksefCredentials) throw new Error(this.ksefError)
     } catch (error) {
       console.error('Save credentials failed:', error)
       throw error
@@ -255,18 +263,26 @@ export class Session {
     }
   }
 
+  // Each call takes the next number. Only the newest may change the session:
+  // an older call still in flight (its credentials were replaced) must not
+  // overwrite the token, the error, or the credentials just saved.
+  private authAttempt = 0
+
   async authenticateKsef(credentials: KsefCredentials) {
+    const attempt = ++this.authAttempt
+    this.ksefError = null
     try {
       const response = await authenticateWithKsef(credentials)
-      this.ksefSessionToken = response.accessToken.token
+      if (attempt === this.authAttempt) this.ksefSessionToken = response.accessToken.token
     } catch (error) {
       console.error('KSEF auth failed:', error)
-      const message = error instanceof Error ? error.message : String(error)
-      if (isInvalidCredentialsError(message)) await this.discardKsefCredentials()
+      if (attempt !== this.authAttempt) return
+      this.ksefError = error instanceof Error ? error.message : String(error)
+      if (isInvalidCredentialsError(error)) await this.discardKsefCredentials(attempt)
     }
   }
 
-  private async discardKsefCredentials() {
+  private async discardKsefCredentials(attempt: number) {
     if (this.accessToken && this.configFolderId) {
       try {
         await deleteFileByName(this.accessToken, this.configFolderId, CREDENTIALS_FILENAME)
@@ -274,6 +290,8 @@ export class Session {
         console.error('Failed to delete credentials:', error)
       }
     }
+    // A save may have taken over while the file was being deleted.
+    if (attempt !== this.authAttempt) return
     this.ksefCredentials = null
     this.ksefSessionToken = null
     this.persist()

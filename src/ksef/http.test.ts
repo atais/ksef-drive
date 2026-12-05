@@ -89,3 +89,22 @@ describe('ksefFetchJson', () => {
     })
   })
 })
+
+describe('ksefFetch errors', () => {
+  // Before the fix: a plain Error, so status and exceptionCode were not on it.
+  it('carries the HTTP status and the KSeF exception code when the body has one', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response('{"exception":{"exceptionDetailList":[{"exceptionCode":9105,"exceptionDescription":"x"}]}}', {
+        status: 400,
+      })
+    )
+    const { ksefFetch } = await loadHttp(false)
+    await expect(ksefFetch('/a')).rejects.toMatchObject({ status: 400, exceptionCode: 9105 })
+  })
+
+  it('keeps the status and the body text when the body has no KSeF exception', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('gateway down', { status: 502 }))
+    const { ksefFetch } = await loadHttp(false)
+    await expect(ksefFetch('/a')).rejects.toMatchObject({ status: 502, message: 'KSEF 502 - gateway down' })
+  })
+})

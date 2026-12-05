@@ -151,3 +151,14 @@ describe('authenticateWithKsef', () => {
     await assertion
   })
 })
+
+describe('authenticateWithKsef failure status', () => {
+  // Before the fix: a plain Error without the status code, so callers matched on the message text.
+  it('carries the KSeF status code of the failed auth operation', async () => {
+    replies(challenge, init, { body: { status: { code: 460, description: 'Certyfikat odwołany' } } })
+
+    const error = await authenticateWithKsef(CREDENTIALS).catch((e: unknown) => e)
+
+    expect(error).toMatchObject({ code: 460, message: 'KSEF auth failed: Certyfikat odwołany' })
+  })
+})

@@ -10,6 +10,27 @@ export interface KsefRequest extends RequestInit {
   token?: string
 }
 
+// A failed KSeF call. Callers decide on `status`, never on the message text.
+export class KsefHttpError extends Error {
+  readonly status: number
+  // KSeF's own error code (e.g. 9105), when the body carries one.
+  readonly exceptionCode: number | undefined
+
+  constructor(status: number, body: string) {
+    super(`KSEF ${status}${body ? ` - ${body}` : ''}`)
+    this.status = status
+    this.exceptionCode = exceptionCodeOf(body)
+  }
+}
+
+function exceptionCodeOf(body: string): number | undefined {
+  try {
+    return JSON.parse(body).exception?.exceptionDetailList?.[0]?.exceptionCode
+  } catch {
+    return undefined
+  }
+}
+
 // KSeF puts the useful part of a failure in the response body (exception
 // codes, Polish-language detail), so it always gets folded into the error.
 export async function ksefFetch(path: string, { token, headers, ...init }: KsefRequest = {}): Promise<Response> {
@@ -23,7 +44,7 @@ export async function ksefFetch(path: string, { token, headers, ...init }: KsefR
 
   if (!response.ok) {
     const body = await response.text().catch(() => '')
-    throw new Error(`KSEF ${response.status}${body ? ` - ${body}` : ''}`)
+    throw new KsefHttpError(response.status, body)
   }
 
   return response

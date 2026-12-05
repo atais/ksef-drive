@@ -35,6 +35,7 @@ export const en: Record<keyof typeof pl, string> = {
 
   'app.restoringSession': 'Restoring session...',
   'app.connectingKsef': 'Connecting to KSEF...',
+  'app.ksefConnectFailed': 'Could not connect to KSEF',
 
   'footer.github': 'GitHub',
 

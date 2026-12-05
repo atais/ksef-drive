@@ -33,6 +33,7 @@ export const pl = {
 
   'app.restoringSession': 'Przywracanie sesji...',
   'app.connectingKsef': 'Łączenie z KSEF...',
+  'app.ksefConnectFailed': 'Nie udało się połączyć z KSEF',
 
   'footer.github': 'GitHub',
 

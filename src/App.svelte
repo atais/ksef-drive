@@ -32,13 +32,20 @@
       {:else}
         <div class="p-4 sm:p-8 space-y-6">
           <ErrorBanner message={session.archiveError} />
+          <!-- On Settings the credentials form shows the KSeF error itself. -->
+          {#if session.ksefError && navigation.activeView !== 'settings'}
+            <div class="space-y-4">
+              <h2 class="section-title">{i18n.t('app.ksefConnectFailed')}</h2>
+              <ErrorBanner message={session.ksefError} />
+            </div>
+          {/if}
           {#if navigation.activeView === 'settings'}
             <Settings />
           {:else if navigation.activeView === 'files'}
             <Files />
           {:else if navigation.activeView === 'invoices'}
             <Invoices />
-          {:else}
+          {:else if !session.ksefError}
             <Spinner label={i18n.t('app.connectingKsef')} />
           {/if}
         </div>

@@ -105,7 +105,7 @@
       />
     </div>
 
-    <ErrorBanner message={form.error} />
+    <ErrorBanner message={form.error || session.ksefError} />
 
     <button
       type="submit"

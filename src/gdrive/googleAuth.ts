@@ -13,6 +13,8 @@ declare global {
             client_id: string
             scope: string
             callback: (response: { access_token: string; error?: string }) => void
+            // Popup closed or blocked: GIS reports it here, not through callback.
+            error_callback?: (error: { type: string }) => void
           }) => { requestAccessToken: () => void }
         }
       }
@@ -53,6 +55,7 @@ export async function requestGoogleAccessToken(clientId: string, scope: string):
         }
         resolve(response.access_token)
       },
+      error_callback: (error) => reject(new Error(`Google login failed: ${error.type}`)),
     })
     client.requestAccessToken()
   })
