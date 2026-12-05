@@ -108,6 +108,26 @@ describe('queryAllInvoicesMetadata', () => {
     const subject1Calls = fetchMock.mock.calls.filter(([, req]) => JSON.parse(String(req.body)).subjectType === 'Subject1')
     expect(subject1Calls).toHaveLength(1)
   })
+
+  // KSeF's pageOffset is a page index (open-api.json: "Indeks pierwszej strony wynikow (0 = pierwsza strona)").
+  it('follows hasMore with page-index offsets 0, 1, 2', async () => {
+    // Subject1 has three pages; page index n is the nth page. Any other index is empty,
+    // as the real API answers an offset past the last page.
+    const pages: Record<number, Page> = {
+      0: { hasMore: true, invoices: [invoice('P0')] },
+      1: { hasMore: true, invoices: [invoice('P1')] },
+      2: { hasMore: false, invoices: [invoice('P2')] },
+    }
+    metadataPages((subjectType, pageOffset) => (subjectType === 'Subject1' && pages[pageOffset] ? pages[pageOffset] : empty))
+
+    const result = await api.queryAllInvoicesMetadata('sess', DATE_RANGE)
+
+    const subject1Offsets = fetchMock.mock.calls
+      .filter(([, req]) => JSON.parse(String(req.body)).subjectType === 'Subject1')
+      .map(([url]) => new URL(url).searchParams.get('pageOffset'))
+    expect(subject1Offsets).toEqual(['0', '1', '2'])
+    expect(result.map((inv) => inv.ksefNumber).sort()).toEqual(['P0', 'P1', 'P2'])
+  })
 })
 
 describe('downloadInvoiceXml', () => {
