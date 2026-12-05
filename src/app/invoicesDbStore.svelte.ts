@@ -20,6 +20,7 @@ export class InvoicesDbStore {
   // failed write is retried by the next save.
   private dirty = new Set<string>()
   private queue: Promise<void> = Promise.resolve()
+  private inFlight: Promise<void> | null = null
 
   get(ksefNumber: string): InvoiceDbEntry | undefined {
     return this.entries[ksefNumber]
@@ -32,8 +33,15 @@ export class InvoicesDbStore {
   }
 
   // Throws rather than swallowing: callers already report their own errors,
-  // and a silently empty DB reads as "no invoices yet".
-  async load(): Promise<void> {
+  // and a silently empty DB reads as "no invoices yet". One read at a time: a
+  // call made mid-read joins it, since a second read could finish first and
+  // apply a copy older than a save made meanwhile.
+  load(): Promise<void> {
+    if (!this.inFlight) this.inFlight = this.read().finally(() => (this.inFlight = null))
+    return this.inFlight
+  }
+
+  private async read(): Promise<void> {
     const { accessToken, configFolderId } = session.requireDrive()
     this.loading = true
     this.loaded = false

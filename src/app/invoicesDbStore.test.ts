@@ -181,3 +181,42 @@ describe('invoicesDb store: a reload behind queued writes (F8)', () => {
     expect(Object.keys(invoicesDb.entries).sort()).toEqual(['A', 'B'])
   })
 })
+
+describe('invoicesDb store: overlapping loads (F13)', () => {
+  // Holds every Drive listing until release() runs.
+  function holdListings(): () => void {
+    const real = drive.fetch
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      const listing = (init?.method ?? 'GET').toUpperCase() === 'GET' && String(input).includes('/files?')
+      return listing ? gate.then(() => real(input, init)) : real(input, init)
+    })
+    return release
+  }
+
+  // Before the fix: the second load ran its own Drive read (two listings) and had its own promise. Its
+  // read could finish after a save made meanwhile and drop that save from memory.
+  it('a load called while one is in flight joins it: one Drive listing, the same promise', async () => {
+    drive.seed(YEAR_2026, '{}')
+    const release = holdListings()
+    const first = invoicesDb.load()
+    const second = invoicesDb.load()
+    release()
+    await Promise.all([first, second])
+    expect(second).toBe(first)
+    expect(drive.requests.filter((r) => r.startsWith('GET ') && r.includes('/files?'))).toHaveLength(1)
+  })
+
+  // Guard for the same window: saves are refused while a load is in flight, so no load can apply a
+  // copy older than a save made after it started.
+  it('a save is refused while a load is in flight', async () => {
+    drive.seed(YEAR_2026, '{}')
+    const release = holdListings()
+    const loading = invoicesDb.load()
+    await expect(invoicesDb.save(entry('A', '03.2026'))).rejects.toThrow()
+    release()
+    await loading
+    expect(drive.textAt(YEAR_2026)).toBe('{}')
+  })
+})
