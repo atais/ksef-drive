@@ -107,7 +107,7 @@ export class Session {
   // Runs a Drive task in the background without blocking the caller, while
   // tracking it so the navbar can show a "syncing" indicator. Used for work
   // (like ensuring all 12 month folders exist) that shouldn't stall app init.
-  runInBackground(task: () => Promise<unknown>) {
+  private runInBackground(task: () => Promise<unknown>) {
     this.driveSyncCount += 1
     task()
       .catch((error) => console.error('Background Drive sync failed:', error))
@@ -277,7 +277,7 @@ export class Session {
     } catch (error) {
       console.error('KSEF auth failed:', error)
       if (attempt !== this.authAttempt) return
-      this.ksefError = error instanceof Error ? error.message : String(error)
+      this.ksefError = errorMessage(error, String(error))
       if (isInvalidCredentialsError(error)) await this.discardKsefCredentials(attempt)
     }
   }

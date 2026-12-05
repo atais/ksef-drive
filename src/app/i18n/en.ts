@@ -42,7 +42,6 @@ export const en: Record<keyof typeof pl, string> = {
   'confirm.cancel': 'Cancel',
   'confirm.confirm': 'Confirm',
 
-  'category.custom': 'Categories',
   'category.sold': 'Sold',
   'category.bought': 'Bought',
   'category.other': 'Other',
@@ -81,8 +80,6 @@ export const en: Record<keyof typeof pl, string> = {
   'files.remove': 'Remove',
   'files.previewInvoice': 'Preview invoice',
   'files.removeFromDrive': 'Remove from Drive',
-  'files.to': 'To',
-  'files.from': 'From',
   'files.failedLoadFiles': 'Failed to load files',
   'files.failedRemoveFile': 'Failed to remove file',
   'files.openInDrive': 'Open in Drive',

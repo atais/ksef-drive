@@ -40,7 +40,6 @@ export const pl = {
   'confirm.cancel': 'Anuluj',
   'confirm.confirm': 'Potwierdź',
 
-  'category.custom': 'Kategorie',
   'category.sold': 'Sprzedaż',
   'category.bought': 'Koszt',
   'category.other': 'Inne',
@@ -79,8 +78,6 @@ export const pl = {
   'files.remove': 'Usuń',
   'files.previewInvoice': 'Podgląd faktury',
   'files.removeFromDrive': 'Usuń z Drive',
-  'files.to': 'Do',
-  'files.from': 'Od',
   'files.failedLoadFiles': 'Nie udało się wczytać plików',
   'files.failedRemoveFile': 'Nie udało się usunąć pliku',
   'files.openInDrive': 'Otwórz w Drive',
