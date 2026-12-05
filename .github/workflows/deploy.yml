@@ -3,6 +3,9 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [master]
+  # The footer version is the release tag, so a release redeploys.
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -17,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # tags, for the footer version
 
       - uses: actions/setup-node@v5
         with:

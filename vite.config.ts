@@ -2,8 +2,17 @@ import { defineConfig } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { execSync } from 'node:child_process'
 
-// Short commit hash for now; switch to a tag (`git describe --tags`) once releases drive the footer.
-const version = execSync('git rev-parse --short HEAD').toString().trim()
+// The footer shows the latest git tag (a GitHub release creates it), nothing is
+// stored in package.json. 'dev' when there are no tags (e.g. a shallow clone).
+let version = 'dev'
+try {
+  version = execSync('git describe --tags --abbrev=0', { stdio: ['ignore', 'pipe', 'ignore'] })
+    .toString()
+    .trim()
+    .replace(/^v/, '')
+} catch {
+  // no tags
+}
 
 // https://vite.dev/config/
 export default defineConfig({
