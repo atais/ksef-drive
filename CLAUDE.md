@@ -12,7 +12,7 @@ A Svelte app integrating KSeF (Polish e-invoicing system) with Google Drive.
 Three layers. `gdrive` and `ksef` are peers that must not import each other —
 `app` is the only place that knows about both.
 
-- `src/ksef/` — KSeF only: auth, invoice queries, XML parsing
+- `src/ksef/` — KSeF only: auth, XAdES signing, invoice queries and XML download, PDF rendering
 - `src/gdrive/` — Google Drive only: OAuth (`googleAuth.ts`) + Drive API
 - `src/app/` — all app logic: session, navigation, filing rules, page stores.
   `.svelte.ts` files hold runes-based state classes, plain `.ts` holds pure logic.
@@ -24,7 +24,7 @@ rather than threading props. `invoicesDb` is the single in-memory copy of the
 invoice DB — no store loads or writes that JSON itself. Actions run through
 `TaskState.run()` (busy key + error message); errors are formatted with
 `errorMessage()`.
-Per-page state (`InvoicesStore`, `InvoicePreview`, `CredentialsForm`) is
+Per-page state (`InvoicesStore`, `PdfPreview`, `CredentialsForm`, `CustomCategoriesPage`) is
 instantiated by the component that owns it.
 
 ## Dev commands
@@ -32,8 +32,14 @@ instantiated by the component that owns it.
 npm run dev       # start dev server (Vite)
 npm run build     # production build
 npm run lint      # ESLint
+npm run check     # svelte-check (.svelte files)
+npm test          # offline Vitest suite
+npm run test:ksef # live KSeF test-environment check (needs network)
 npm run preview   # preview production build
 ```
+
+## Tests
+Colocated `src/**/*.test.ts`; `*.live.test.ts` is the live KSeF TE check, run only by `npm run test:ksef`. The fake Drive (`src/test/fakeDrive.ts`) and shared test helpers live in `src/test/`; prod code never imports them.
 
 ## Environment
 See `.env.example` for required environment variables.

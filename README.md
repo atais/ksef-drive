@@ -37,6 +37,12 @@ Svelte app integrating [KSeF](https://www.podatki.gov.pl/ksef/) (Polish e-invoic
    ```
    Opens at http://localhost:5173/ksef-drive/
 
+4. **Develop against the KSeF test environment** (optional)
+   ```bash
+   KSEF_ENV=test npm run dev
+   ```
+   `/api/ksef` then proxies to the KSeF test environment (TE) instead of production. Set the variable on the command line: `vite.config.ts:32` reads it from the process environment.
+
 ### Build & Preview
 
 ```bash
@@ -45,7 +51,48 @@ npm run preview     # Preview production build locally
 npm run lint        # Run ESLint
 ```
 
+## Testing
+
+| Command | Runs | Network |
+| --- | --- | --- |
+| `npm test` | Offline suite: `src/**/*.test.ts`, except `*.live.test.ts` | no |
+| `npm run test:ksef` | Live KSeF test-environment check: `src/ksef/ksefTe.live.test.ts` | yes |
+| `npm run check` | `svelte-check` over the `.svelte` files (`tsconfig.app.json`) | no |
+| `npm run lint` | ESLint | no |
+
+**Offline suite (`npm test`)**
+- Pure logic (NIP, dates, categories, invoice filing and naming); the KSeF client (auth and polling, invoice query paging, errors) with `fetch` stubbed; Drive-touching app code and the `.svelte.ts` stores against the fake Drive. No offline test calls the network.
+- Not covered: `.svelte` markup and rendering. There is no DOM environment (`package.json` has no jsdom or happy-dom).
+
+**Fake Drive (`src/test/fakeDrive.ts`)**
+- Models the Drive v3 calls that `src/gdrive/driveApi.ts` makes, installed as a `fetch` stub.
+- Any other endpoint, method or `q` clause throws, naming it, so a test cannot pass on an unmodelled call.
+- Refused: `pageToken`, `orderBy`, permissions, export, resumable upload, multi-parent moves.
+- Not checked against live Drive: listing order (creation order here), exact-case name matching, trashed folders hiding their children, listings showing writes at once.
+- Known gap: `queryFiles` (`src/gdrive/driveApi.ts:65-76`) asks for one page of up to 1000 entries and does not read `nextPageToken`. The one test for it is marked expected to fail.
+
+**Live TE check (`npm run test:ksef`)**
+- Runs with `--mode ksef`, which also loads `src/test/setupKsefLive.ts` (registers the xadesjs Node engine). Offline runs do not load it.
+- Each run generates an in-memory self-signed RSA-2048 seal with subject `VATPL-<NIP>` and a random NIP. Nothing is registered on TE beforehand. No secret is read or stored.
+- Runs the real `authenticateWithKsef` and `queryAllInvoicesMetadata`, with no mocks. A negative case checks that a NIP the seal does not hold fails auth with `Brak przypisanych uprawnień.`
+- Each run makes real TE calls (about two auth attempts and one metadata query). Do not run it in a loop.
+
+**KSeF TE facts** (official docs: https://github.com/CIRFMF/ksef-docs; `open-api.json` is the spec)
+- Base URL `https://api-test.ksef.mf.gov.pl/v2`. Self-signed certificates are accepted only on TE (`auth/testowe-certyfikaty-i-podpisy-xades.md`, `srodowiska.md`).
+- Seal: RSA of at least 2048 bits, RSA-SHA256, SHA-256 digest, enveloped XAdES (`auth/podpis-xades.md`). Subject `organizationIdentifier` is `VATPL-<NIP>` (`auth/podpis-xades.md`). A signature without `SigningCertificate` gets `400`, `exceptionCode` 9105 from TE; the app adds it at `src/ksef/xadesSigning.ts:197`.
+- NIP: first digit 1-9, and digits 2 and 3 not both 0 (`Nip` pattern in `open-api.json`). TE rejects `4009341087`.
+- A subject needs an active permission in the context, or no token is issued: poll status 415, "Brak przypisanych uprawnień." (`auth/uwierzytelnianie.md`, status table in `open-api.json`).
+- Metadata query: date range at most 100 days, in UTC (`InvoiceQueryDateRange` in `open-api.json`).
+- Rate limits count per context NIP and IP; `429` carries `Retry-After` (`limity/limity-api.md`). The spec lists metadata limits of 8/s, 16/min and 20/h. The real TE values are not verified.
+- TE has a maintenance window, 16:00–18:00 (`srodowiska.md`). `ksef-te` can fail in that window.
+
+**CI (`.github/workflows`)**
+- `Lint` (`lint.yml`, every PR and push to `master`): `npm run lint`, then `npm run check`.
+- `Test` (`test.yml`, every PR and push to `master`): job `unit` runs `npm test`; job `ksef-te` runs `npm run test:ksef` with a 10-minute limit. It is a separate job, so its failure does not hide the `unit` result.
+
 ## Deployment to GitHub Pages
+
+`.github/workflows/deploy.yml` builds the app and publishes `./dist` with `peaceiris/actions-gh-pages@v4`, which writes to the `gh-pages` branch by default. It runs when a GitHub release is published, or by hand (`workflow_dispatch`). The release tag is the footer version.
 
 ### 1. Add Google OAuth Redirect URI
 
@@ -58,33 +105,30 @@ Go to [Google Cloud Console](https://console.cloud.google.com/):
    https://atais.github.io/ksef-drive/
    ```
 
-### 2. Add GitHub Secret
+### 2. Add GitHub Secrets
 
-1. Go to repo Settings → Secrets and variables → Actions
-2. Create new repository secret:
-   - Name: `VITE_GOOGLE_CLIENT_ID`
-   - Value: Your Google Client ID (same as `.env.local`)
+Repo Settings → Secrets and variables → Actions. The build reads these four:
+- `VITE_GOOGLE_CLIENT_ID`: the OAuth Client ID (same as `.env.local`)
+- `VITE_KSEF_API_BASE`: the Cloudflare Worker proxy URL for production builds (see `.env.example`)
+- `VITE_GOOGLE_API_KEY`: API key for the Google Picker (see `.env.example`)
+- `VITE_GOOGLE_APP_ID`: Google Cloud project number (see `.env.example`)
 
-### 3. Enable GitHub Pages
+### 3. Pages source
 
-1. Go to repo Settings → Pages
-2. Source: **Deploy from a branch**
-3. Branch: **master** | Folder: **/root**
-
-GitHub Actions will auto-deploy on every push to master.
+Owner to confirm: Repo Settings → Pages → Source. The repo does not show this setting.
 
 ## Architecture
 
 Three isolated layers (peers don't import each other):
 
-- **`src/ksef/`** — KSeF auth, invoice queries, XML parsing
+- **`src/ksef/`** — KSeF auth, XAdES signing, invoice queries and XML download, PDF rendering
 - **`src/gdrive/`** — Google Drive OAuth, Drive API
 - **`src/app/`** — Session, navigation, filing rules, shared state stores
 - **`src/*.svelte`** — UI markup only, no business logic
 
 Components read state from `app/` singletons (`session`, `navigation`, `categoriesStore`,
 `invoicesDb`, `filesStore`, `folderTree`). Page stores expose ready-to-render rows
-(`InvoicesStore.rows`, `FilesStore.sections`) so markup places values rather than deriving them.
+(`InvoicesStore.rows`, `FilesStore.rows`) so markup places values rather than deriving them.
 
 ## Google OAuth Setup (First-Time)
 
