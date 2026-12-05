@@ -1,9 +1,7 @@
 name: Deploy to GitHub Pages
 
 on:
-  push:
-    branches: [master]
-  # The footer version is the release tag, so a release redeploys.
+  # Deploys happen only for a published GitHub release; its tag is the footer version.
   release:
     types: [published]
   workflow_dispatch:
