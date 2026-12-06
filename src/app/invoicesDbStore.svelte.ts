@@ -5,7 +5,7 @@
 // they share this store rather than each loading and writing the JSON behind
 // the others' backs.
 
-import { loadInvoicesDb, saveInvoicesDb, unfileEntries, unfiledEntry, yearOf, type InvoiceDbEntry, type InvoicesDb } from './invoicesDb'
+import { loadInvoicesDb, saveInvoicesDb, stampChanged, unfileEntries, unfiledEntry, yearOf, type InvoiceDbEntry, type InvoicesDb } from './invoicesDb'
 import { ksefNumberFromFilename } from './invoiceFiling'
 import { i18n } from './i18n.svelte'
 import { session } from './session.svelte'
@@ -19,6 +19,9 @@ export class InvoicesDbStore {
   // Years whose file is out of date on Drive. Cleared once written, so a
   // failed write is retried by the next save.
   private dirty = new Set<string>()
+  // The entries as the files on Drive hold them after the last successful write (or load).
+  // saveInvoicesDb finds each moved entry's old copy here.
+  private saved: InvoicesDb = {}
   private queue: Promise<void> = Promise.resolve()
   private inFlight: Promise<void> | null = null
 
@@ -49,6 +52,7 @@ export class InvoicesDbStore {
       // Writes already queued finish first, so the copy read here includes them.
       await this.queue
       this.entries = await loadInvoicesDb(accessToken, configFolderId)
+      this.saved = this.entries
       this.loaded = true
     } finally {
       this.loading = false
@@ -68,21 +72,24 @@ export class InvoicesDbStore {
     return this.loaded ? Promise.resolve() : this.load()
   }
 
-  // `years` are the years of the entries that changed, old and new. Writes run
-  // one at a time, each from the entries as they are when it runs, so a slower
-  // earlier write can't land last with an older copy.
+  // `years` are the years the changed entries are filed in now. Writes run one at a time, each from the
+  // entries as they are when it runs, so a slower earlier write can't land last with an older copy.
+  // A moved entry's old year needs no entry here: saveInvoicesDb finds the move from `saved`.
   private async persist(next: InvoicesDb, years: string[]): Promise<void> {
     this.requireLoaded()
     const { accessToken, configFolderId } = session.requireDrive()
-    this.entries = next
+    // Every writer (save, replaceAll, unfile) comes through here, so changed entries are stamped in one place.
+    this.entries = stampChanged(next, this.entries, new Date().toISOString())
     years.forEach((year) => this.dirty.add(year))
     const write = this.queue.then(async () => {
       // Taken before the await: a save made during this write marks its year dirty again and is
       // written by the next queued write. A failure puts the years back so that write retries them.
       const written = [...this.dirty]
-      written.forEach((year) => this.dirty.delete(year))
+      const entries = this.entries
+      this.dirty.clear()
       try {
-        await saveInvoicesDb(accessToken, configFolderId, this.entries, written)
+        await saveInvoicesDb(accessToken, configFolderId, entries, written, this.saved)
+        this.saved = entries
       } catch (error) {
         written.forEach((year) => this.dirty.add(year))
         throw error
@@ -98,15 +105,12 @@ export class InvoicesDbStore {
   }
 
   save(entry: InvoiceDbEntry): Promise<void> {
-    const old = this.entries[entry.metadata.ksefNumber]
-    return this.persist({ ...this.entries, [entry.metadata.ksefNumber]: entry }, [
-      yearOf(entry),
-      ...(old ? [yearOf(old)] : []),
-    ])
+    return this.persist({ ...this.entries, [entry.metadata.ksefNumber]: entry }, [yearOf(entry)])
   }
 
   // Wholesale replacement, for a sync that has merged fresh KSeF metadata
-  // into every entry at once.
+  // into every entry at once. An entry that moves to another year drops out of
+  // its old year's file too (saveInvoicesDb).
   replaceAll(next: InvoicesDb): Promise<void> {
     return this.persist(next, Object.values(next).map(yearOf))
   }
@@ -118,7 +122,10 @@ export class InvoicesDbStore {
     if (ksefNumbers.length === 0) return 0
     await this.ensureLoaded()
     const { db, unfiled } = unfileEntries(this.entries, ksefNumbers)
-    if (unfiled > 0) await this.persist(db, ksefNumbers.flatMap((n) => (this.entries[n] ? [yearOf(this.entries[n])] : [])))
+    if (unfiled > 0) {
+      const years = ksefNumbers.flatMap((n) => (this.entries[n] ? [yearOf(this.entries[n])] : []))
+      await this.persist(db, years)
+    }
     return unfiled
   }
 
