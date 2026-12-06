@@ -66,18 +66,25 @@ describe('invoiceMonthKey', () => {
     expect(invoiceMonthKey(invoice({ issueDate: '' }))).toBe('07.2026')
   })
 
-  // Guard, kept outside it.fails: inside it.fails a dead TZ stub would pass silently.
+  // Guard: the TZ stub must be live here, or the zone tests below pass for nothing.
   it('pins TZ to New York for the zone test below', () => {
     vi.stubEnv('TZ', 'America/New_York')
     expect(new Date(2026, 11, 1, 12).getTimezoneOffset()).toBe(300)
   })
 
-  // Suspected bug: a date-only issueDate parses as UTC midnight, so west of UTC
-  // the 1st of a month files into the previous month (invoiceFiling.ts:31).
+  // Owner decision (2026-12-06): the month comes from the issueDate string, not Date parsing.
   // TZ stub needs the forks pool (vitest.config.ts); threads ignore it.
-  it.fails('files a 1st-of-month invoice into its own month in a zone west of UTC', () => {
+  it('files a 1st-of-month invoice into its own month in a zone west of UTC', () => {
     vi.stubEnv('TZ', 'America/New_York')
     expect(invoiceMonthKey(invoice({ issueDate: '2026-12-01' }))).toBe('12.2026')
+  })
+
+  // Owner decision (2026-12-06): an unparseable date falls back to the current UTC month.
+  it('falls back to the current UTC month, not the local one, for an unparseable date', () => {
+    vi.stubEnv('TZ', 'America/New_York')
+    vi.setSystemTime(new Date(Date.UTC(2026, 7, 1, 2)))
+    expect(new Date(Date.UTC(2026, 7, 1, 2)).getMonth()).toBe(6)
+    expect(invoiceMonthKey(invoice({ issueDate: 'not-a-date' }))).toBe('08.2026')
   })
 })
 

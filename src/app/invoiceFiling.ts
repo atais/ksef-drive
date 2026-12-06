@@ -7,7 +7,7 @@ import { downloadInvoiceXml, type InvoiceMetadata } from '../ksef/invoiceApi'
 import { renderInvoicePdf } from '../ksef/invoicePdf'
 import { sameNip } from '../ksef/nip'
 import { ensureCategoryFolder } from './archive'
-import { monthKeyOf, parseMonthKey } from './dates'
+import { issueYearMonth, monthKey, parseMonthKey } from './dates'
 
 export type InvoiceRole = 'seller' | 'buyer'
 
@@ -26,10 +26,10 @@ export function invoiceRole(invoice: InvoiceMetadata, userNip: string): InvoiceR
 }
 
 // Default month bucket for an invoice, from its issue date. Falls back to the
-// current month when KSeF hands us an unparseable date.
+// current UTC month when KSeF hands us an unparseable date.
 export function invoiceMonthKey(invoice: InvoiceMetadata): string {
-  const date = new Date(invoice.issueDate)
-  return monthKeyOf(Number.isNaN(date.getTime()) ? new Date() : date)
+  const { year, month } = issueYearMonth(invoice.issueDate)
+  return monthKey(month, year)
 }
 
 // The XML is the machine copy, so it is dot-prefixed to stay out of the way;

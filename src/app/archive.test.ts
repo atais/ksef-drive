@@ -96,8 +96,29 @@ describe('ensureYearFolders', () => {
 
   it('uses the year of the date it is given', async () => {
     const root = drive.seed('ksef-drive')
-    await ensureYearFolders(TOKEN, root, [], new Date(2027, 0, 1))
+    await ensureYearFolders(TOKEN, root, [], new Date(Date.UTC(2027, 0, 1, 12)))
     expect(drive.paths()).toEqual(sorted(['ksef-drive/', ...yearPaths('2027', [])]))
+  })
+
+  describe('with no date given (today, in UTC)', () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }))
+    afterEach(() => vi.useRealTimers())
+
+    // The year is the UTC year in every time zone: 23:30 UTC on 31 Dec is still 2026 in UTC
+    // (already 2027 east of UTC), 00:30 UTC on 1 Jan is 2027 (still 2026 west of UTC).
+    it('stays on the old year just before UTC New Year', async () => {
+      vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
+      const root = drive.seed('ksef-drive')
+      await ensureYearFolders(TOKEN, root, [])
+      expect(drive.paths()).toEqual(sorted(['ksef-drive/', ...yearPaths('2026', [])]))
+    })
+
+    it('moves to the new year just after UTC New Year', async () => {
+      vi.setSystemTime(new Date('2027-01-01T00:30:00Z'))
+      const root = drive.seed('ksef-drive')
+      await ensureYearFolders(TOKEN, root, [])
+      expect(drive.paths()).toEqual(sorted(['ksef-drive/', ...yearPaths('2027', [])]))
+    })
   })
 
   it('leaves files already in a category folder untouched', async () => {
@@ -133,6 +154,8 @@ describe('listYearMonthTree', () => {
     drive.seed('ksef-drive/2026/01.2026')
     drive.seed('ksef-drive/2025/02.2025')
     drive.seed('ksef-drive/2026/notes')
+    drive.seed('ksef-drive/2026/00.2026')
+    drive.seed('ksef-drive/2026/13.2026')
     drive.seed('ksef-drive/2026/stray.xml', '')
     drive.seed('ksef-drive/Backup/01.2020')
     drive.seed('ksef-drive/.config')

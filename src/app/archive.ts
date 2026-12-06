@@ -59,7 +59,7 @@ export async function ensureYearFolders(
   categoryNames: string[],
   date: Date = new Date()
 ): Promise<void> {
-  const year = String(date.getFullYear())
+  const year = String(date.getUTCFullYear())
   const yearFolder = await ensureFolder(accessToken, year, rootFolderId)
 
   const monthFolders = await Promise.all(

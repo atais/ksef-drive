@@ -1,17 +1,22 @@
 // Date helpers shared across the app. Month buckets are the app's own filing
 // unit ("MM.YYYY"), used for both Drive folder names and DB entries.
 
-export const MONTH_KEY_PATTERN = /^(\d{2})\.(\d{4})$/
+export const MONTH_KEY_PATTERN = /^(0[1-9]|1[0-2])\.(\d{4})$/
 
 export function isoDate(date: Date): string {
   return date.toISOString().slice(0, 10)
 }
 
+// The day the window starts: the day after the same day-of-month `months` back,
+// in UTC. A day the shorter month lacks clamps to its last day (Dec 31 minus 3
+// months is Sep 30, so the window starts Oct 1).
 export function isoMonthsAgo(months: number): string {
-  const date = new Date()
-  date.setMonth(date.getMonth() - months)
-  date.setDate(date.getDate() + 1)
-  return isoDate(date)
+  const now = new Date()
+  const year = now.getUTCFullYear()
+  const month = now.getUTCMonth() - months
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+  const day = Math.min(now.getUTCDate(), lastDay)
+  return isoDate(new Date(Date.UTC(year, month, day + 1)))
 }
 
 const MAX_RANGE_DAYS = 100
@@ -40,29 +45,33 @@ export function monthKey(month: number | string, year: number | string): string 
   return `${String(month).padStart(2, '0')}.${year}`
 }
 
-export function monthKeyOf(date: Date): string {
-  return monthKey(date.getMonth() + 1, date.getFullYear())
-}
-
 // Parses "MM.YYYY" into its parts, or null if malformed.
 export function parseMonthKey(monthKey: string): { month: string; year: string } | null {
   const match = MONTH_KEY_PATTERN.exec(monthKey)
   return match ? { month: match[1], year: match[2] } : null
 }
 
+const ISSUE_DATE_PATTERN = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])/
+
+// Year and month of a KSeF issueDate ("yyyy-mm-dd"), read from the string itself.
+// new Date() would parse a date-only string as UTC midnight, which is the
+// previous day west of UTC. An unparseable value falls back to the current UTC month.
+export function issueYearMonth(dateStr: string): { year: number; month: number } {
+  const match = ISSUE_DATE_PATTERN.exec(dateStr)
+  if (match) return { year: Number(match[1]), month: Number(match[2]) }
+  const now = new Date()
+  return { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1 }
+}
+
 // Month options for -1 to +3 months around an issue date.
 export function monthOptionsForDate(dateStr: string): string[] {
-  const date = new Date(dateStr)
+  const { year, month } = issueYearMonth(dateStr)
   const options: string[] = []
 
-  // Pin to the 1st so month arithmetic can't roll over into the next month
-  // when the source day doesn't exist in the target month (e.g. the 31st).
-  const base = new Date(date.getFullYear(), date.getMonth(), 1)
-
   for (let i = -1; i <= 3; i++) {
-    const optDate = new Date(base)
-    optDate.setMonth(optDate.getMonth() + i)
-    options.push(monthKeyOf(optDate))
+    // Date.UTC carries out-of-range months, so -1 rolls back into the previous year.
+    const shifted = new Date(Date.UTC(year, month - 1 + i, 1))
+    options.push(monthKey(shifted.getUTCMonth() + 1, shifted.getUTCFullYear()))
   }
 
   return options

@@ -5,7 +5,6 @@ import {
   isoMonthsAgo,
   maxToDate,
   monthKey,
-  monthKeyOf,
   monthOptionsForDate,
   parseMonthKey,
 } from './dates'
@@ -21,35 +20,45 @@ afterEach(() => {
 
 describe('isoDate', () => {
   it('formats a date as yyyy-mm-dd', () => {
-    expect(isoDate(new Date(2026, 11, 5, 12))).toBe('2026-12-05')
+    expect(isoDate(new Date(Date.UTC(2026, 11, 5, 12)))).toBe('2026-12-05')
   })
 
-  // Guard, kept outside it.fails: inside it.fails a dead TZ stub would pass silently.
+  // Guard: the TZ stub must be live here, or the zone test below passes for nothing.
   it('pins TZ to New York for the zone test below', () => {
     vi.stubEnv('TZ', 'America/New_York')
     expect(new Date(2026, 11, 5, 20).getTimezoneOffset()).toBe(300)
   })
 
-  // Suspected bug: isoDate uses toISOString (UTC). In a zone west of UTC an
-  // evening local time is already the next UTC day.
+  // Owner decision (2026-12-06): KSeF counts ranges in UTC, so the day is the UTC day.
+  // 20:00 in New York is 01:00 UTC the next day.
   // TZ stub needs the forks pool (vitest.config.ts); threads ignore it.
-  it.fails('keeps the local calendar day in a zone west of UTC (dates.ts:7)', () => {
+  it('is the UTC calendar day, not the local day, in a zone west of UTC', () => {
     vi.stubEnv('TZ', 'America/New_York')
-    expect(isoDate(new Date(2026, 11, 5, 20))).toBe('2026-12-05')
+    expect(isoDate(new Date(2026, 11, 5, 20))).toBe('2026-12-06')
   })
 })
 
 describe('isoMonthsAgo', () => {
   it('steps back whole months and starts the day after', () => {
-    vi.setSystemTime(new Date(2026, 11, 5, 12))
+    vi.setSystemTime(new Date(Date.UTC(2026, 11, 5, 12)))
     expect(isoMonthsAgo(3)).toBe('2026-09-06')
     expect(isoMonthsAgo(0)).toBe('2026-12-06')
   })
 
-  // Suspected bug: Sep 31 rolls over to Oct 1 instead of clamping to Sep 30,
-  // so the window starts one day late and misses 2026-10-01.
-  it.fails('clamps to the end of a shorter month (dates.ts:12-13)', () => {
-    vi.setSystemTime(new Date(2026, 11, 31, 12))
+  // Owner decision (2026-12-06): computed in UTC. 02:00 UTC on Dec 1 is still Nov 30 in
+  // New York; local month arithmetic from Nov 30 would start the window on Sep 1.
+  // TZ stub needs the forks pool (vitest.config.ts).
+  it('counts months in UTC, whatever the local zone', () => {
+    vi.stubEnv('TZ', 'America/New_York')
+    expect(new Date(Date.UTC(2026, 11, 1, 2)).getMonth()).toBe(10)
+    vi.setSystemTime(new Date(Date.UTC(2026, 11, 1, 2)))
+    expect(isoMonthsAgo(3)).toBe('2026-09-02')
+  })
+
+  // Owner decision (2026-12-06): clamps to the end of a shorter month, in UTC.
+  // Sep 31 clamps to Sep 30, so the window starts on Oct 1.
+  it('clamps to the end of a shorter month', () => {
+    vi.setSystemTime(new Date(Date.UTC(2026, 11, 31, 12)))
     expect(isoMonthsAgo(3)).toBe('2026-10-01')
   })
 })
@@ -112,17 +121,6 @@ describe('monthKey', () => {
   })
 })
 
-describe('monthKeyOf', () => {
-  it('reads the local month and year of a date', () => {
-    expect(monthKeyOf(new Date(2026, 0, 1, 12))).toBe('01.2026')
-    expect(monthKeyOf(new Date(2026, 11, 31, 12))).toBe('12.2026')
-  })
-
-  it('moves to the next year at the boundary', () => {
-    expect(monthKeyOf(new Date(2027, 0, 1, 0, 30))).toBe('01.2027')
-  })
-})
-
 describe('parseMonthKey', () => {
   it('splits a valid key into month and year', () => {
     expect(parseMonthKey('03.2026')).toEqual({ month: '03', year: '2026' })
@@ -135,9 +133,11 @@ describe('parseMonthKey', () => {
     expect(parseMonthKey('')).toBeNull()
   })
 
-  // Suspected bug: MONTH_KEY_PATTERN accepts any two digits, so month 13 or 00
-  // parses. invoiceFiling.ts:53 then files into a folder named after it.
-  it.fails('rejects a month outside 01-12 (dates.ts:4)', () => {
+  // Owner decision (2026-12-06): months 01-12 only. invoiceFiling.ts parses the
+  // key before it names a Drive folder, so 00 and 13 must not parse.
+  it('rejects a month outside 01-12', () => {
+    expect(parseMonthKey('12.2026')).toEqual({ month: '12', year: '2026' })
+    expect(parseMonthKey('00.2026')).toBeNull()
     expect(parseMonthKey('13.2026')).toBeNull()
   })
 })
@@ -173,17 +173,30 @@ describe('monthOptionsForDate', () => {
     ])
   })
 
-  // Guard, kept outside it.fails: inside it.fails a dead TZ stub would pass silently.
+  // Guard: the TZ stub must be live here, or the zone tests below pass for nothing.
   it('pins TZ to New York for the zone test below', () => {
     vi.stubEnv('TZ', 'America/New_York')
     expect(new Date(2026, 11, 1, 12).getTimezoneOffset()).toBe(300)
   })
 
-  // Suspected bug: a date-only string parses as UTC midnight, so west of UTC
-  // the 1st of a month reads as the last day of the previous month.
+  // Owner decision (2026-12-06): the month comes from the issueDate string, not Date parsing.
   // TZ stub needs the forks pool (vitest.config.ts); threads ignore it.
-  it.fails('offers the issue month first for the 1st in a zone west of UTC (dates.ts:44)', () => {
+  it('offers the issue month first for the 1st in a zone west of UTC', () => {
     vi.stubEnv('TZ', 'America/New_York')
     expect(monthOptionsForDate('2026-12-01')[1]).toBe('12.2026')
+  })
+
+  // Owner decision (2026-12-06): an unparseable date keeps the fallback of the current UTC month.
+  it('falls back to the current UTC month for an unparseable date', () => {
+    vi.stubEnv('TZ', 'America/New_York')
+    vi.setSystemTime(new Date(Date.UTC(2026, 7, 1, 2)))
+    expect(new Date(Date.UTC(2026, 7, 1, 2)).getMonth()).toBe(6)
+    expect(monthOptionsForDate('not-a-date')).toEqual([
+      '07.2026',
+      '08.2026',
+      '09.2026',
+      '10.2026',
+      '11.2026',
+    ])
   })
 })
