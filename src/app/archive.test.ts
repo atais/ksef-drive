@@ -312,7 +312,7 @@ describe('listMonthCategories', () => {
 
 // Two `_Koszty` folders in one month: a.xml in the first, b.xml in the second. Drive allows same-named
 // siblings; the app's ensureFolder would not make the second one, so it is created by hand here.
-// Two tabs can each create one: ensureFolder's lock is per module instance (driveApi.ts:130-148).
+// Two tabs can each create one (in-tab lock only, or two devices): ensureFolder never merges, so the reads must cover both.
 async function twoKosztyFolders(): Promise<{ root: string; month: string }> {
   const root = drive.seed('ksef-drive')
   const month = drive.seed('ksef-drive/2026/03.2026')
@@ -336,28 +336,44 @@ describe('two same-named category folders in one month', () => {
     expectTwoKosztyFolders()
   })
 
-  // Suspected bug S2 (archive.ts:216): the Map keeps the last folder of each name.
-  it.fails('listMonthCategories lists the files of both folders (S2: archive.ts:216)', async () => {
+  // S2: listMonthCategories used to keep only the last folder of each name.
+  it('listMonthCategories lists the files of both folders (S2)', async () => {
     const { month } = await twoKosztyFolders()
     expectTwoKosztyFolders()
     const [section] = await listMonthCategories(TOKEN, month, [{ key: '_Koszty', kind: 'bought' }])
     expect(section.files.map((f) => f.name).sort()).toEqual(['a.xml', 'b.xml'])
   })
 
-  // Suspected bug S3 (archive.ts:153): findCategoryFolders' .find keeps the first folder of each month.
-  it.fails('countCategoryFiles counts the files of both folders (S3: archive.ts:153)', async () => {
+  // S3: countCategoryFiles used to count only the first folder of each month.
+  it('countCategoryFiles counts the files of both folders (S3)', async () => {
     const { root } = await twoKosztyFolders()
     expectTwoKosztyFolders()
     expect(await countCategoryFiles(TOKEN, root, '_Koszty')).toBe(2)
   })
 
-  // Suspected bug S4 (archive.ts:153 and :187-197): the same .find, so only the first folder is trashed.
-  it.fails('removeCategoryFolders trashes both folders and reports both files (S4: archive.ts:153, :187-197)', async () => {
+  // S4: removeCategoryFolders used to trash only the first folder of each month.
+  it('removeCategoryFolders trashes both folders and reports both files (S4)', async () => {
     const { root } = await twoKosztyFolders()
     expectTwoKosztyFolders()
     const result = await removeCategoryFolders(TOKEN, root, '_Koszty')
     expect(result.files.sort()).toEqual(['a.xml', 'b.xml'])
     expect(drive.paths()).toEqual(sorted(['ksef-drive/', 'ksef-drive/2026/', 'ksef-drive/2026/03.2026/']))
+  })
+
+  // An extra (non-category) folder with two copies is one "other" section holding both files.
+  it('an extra folder with two copies is one "other" section with the files of both', async () => {
+    drive.seed('ksef-drive')
+    const month = drive.seed('ksef-drive/2026/03.2026')
+    drive.seed('ksef-drive/2026/03.2026/Zeta/z1.xml', 'z1')
+    const second = await createFolder(month, 'Zeta')
+    await uploadFile(TOKEN, second, new File(['z2'], 'z2.xml'))
+
+    const sections = await listMonthCategories(TOKEN, month, [{ key: '_Koszty', kind: 'bought' }])
+
+    expect(sections.map((s) => [s.category.key, s.files.map((f) => f.name).sort()])).toEqual([
+      ['_Koszty', []],
+      ['Zeta', ['z1.xml', 'z2.xml']],
+    ])
   })
 })
 

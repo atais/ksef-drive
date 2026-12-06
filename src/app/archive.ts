@@ -140,7 +140,8 @@ export async function createCategoryFolders(
   await Promise.all(months.map((month) => ensureFolder(accessToken, categoryName, month.id)))
 }
 
-// Locates a category's folder in every month that has one.
+// Every folder of a category, in every month. A month can hold more than one folder of the same name
+// (two tabs racing), and they all count as the one category.
 async function findCategoryFolders(
   accessToken: string,
   rootFolderId: string,
@@ -150,10 +151,10 @@ async function findCategoryFolders(
   const found = await Promise.all(
     months.map(async (month) => {
       const subfolders = await listSubfolders(accessToken, month.id)
-      return subfolders.find((candidate) => candidate.name === categoryName) ?? null
+      return subfolders.filter((candidate) => candidate.name === categoryName)
     })
   )
-  return found.filter((folder): folder is DriveFile => folder !== null)
+  return found.flat()
 }
 
 // How many files sit in a category across the whole archive. Deleting a
@@ -213,17 +214,23 @@ export function listMonthCategories(
   categories: Category[]
 ): Promise<CategorySection[]> {
   return listSubfolders(accessToken, monthFolderId).then((subfolders) => {
-    const byName = new Map(subfolders.map((folder) => [folder.name, folder]))
+    // Same-named folders are one category: the files of all of them are listed together.
+    const filesNamed = async (name: string): Promise<DriveFile[]> =>
+      (
+        await Promise.all(
+          subfolders.filter((folder) => folder.name === name).map((folder) => listFilesOnly(accessToken, folder.id))
+        )
+      ).flat()
     const known = new Set(categories.map((category) => category.key))
-    const extras: Category[] = subfolders
-      .filter((folder) => !known.has(folder.name) && !folder.name.startsWith('.'))
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((folder) => ({ key: folder.name, kind: 'other' }))
+    const extraNames = [...new Set(subfolders.map((folder) => folder.name))]
+      .filter((name) => !known.has(name) && !name.startsWith('.'))
+      .sort((a, b) => a.localeCompare(b))
+    const extras: Category[] = extraNames.map((name) => ({ key: name, kind: 'other' }))
 
     return Promise.all(
       [...categories, ...extras].map(async (category) => ({
         category,
-        files: byName.has(category.key) ? await listFilesOnly(accessToken, byName.get(category.key)!.id) : [],
+        files: await filesNamed(category.key),
       }))
     )
   })

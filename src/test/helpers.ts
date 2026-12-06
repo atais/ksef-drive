@@ -46,3 +46,19 @@ export function failNext(drive: FakeDrive, match: (method: string, url: URL) => 
 
 // Promise.all rejects on the first failure while the other requests are still in flight. Let them finish.
 export const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+// An in-memory navigator.locks: requests with one name run one at a time, in arrival order, across every
+// module instance in a test (each "tab" has its own). `names` records every requested name.
+export function fakeWebLocks() {
+  const tails = new Map<string, Promise<unknown>>()
+  const names: string[] = []
+  return {
+    names,
+    request<T>(name: string, callback: () => Promise<T>): Promise<T> {
+      names.push(name)
+      const run = (tails.get(name) ?? Promise.resolve()).then(callback)
+      tails.set(name, run.catch(() => undefined))
+      return run
+    },
+  }
+}

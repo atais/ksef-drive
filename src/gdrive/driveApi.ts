@@ -10,8 +10,9 @@ const FOLDER_MIME = 'application/vnd.google-apps.folder'
 export interface DriveFile {
   id: string
   name: string
-  // Only present for queries that ask for it (see findFilesNamed).
+  // Only present for queries that ask for it (see findFilesNamed, findFolders).
   parents?: string[]
+  createdTime?: string
 }
 
 // A request that hits its limit fails instead of holding the caller (and every write queued behind it)
@@ -87,7 +88,7 @@ export function listFilesOnly(accessToken: string, parentId: string): Promise<Dr
 export function findFolders(accessToken: string, name: string, parentId?: string): Promise<DriveFile[]> {
   const clauses = [named(name), isFolder, NOT_TRASHED]
   if (parentId) clauses.push(inParent(parentId))
-  return queryFiles(accessToken, clauses)
+  return queryFiles(accessToken, clauses, 'id,name,createdTime')
 }
 
 // Every non-folder file with this name, wherever it sits (or just in one
@@ -150,19 +151,31 @@ export async function downloadFileBlob(accessToken: string, fileId: string): Pro
   return response.blob()
 }
 
-// In-flight lock keyed by parent+name so concurrent callers await the same
-// search/create instead of racing each other into creating duplicate folders.
+// In-flight lock keyed by parent+name so concurrent callers in this tab await the same
+// lookup/create. Tabs of one browser also take a Web Lock on that key (withCrossTabLock).
 const ensureFolderLocks = new Map<string, Promise<DriveFile>>()
 
+// Runs `work` holding the Web Lock `key`, which every tab of this browser profile shares. Without
+// navigator.locks (old browsers, tests) it just runs `work`, so only the in-tab lock above applies.
+function withCrossTabLock<T>(key: string, work: () => Promise<T>): Promise<T> {
+  return typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request(key, work) : work()
+}
+
+// Returns the oldest same-named folder under `parentId`, or creates one and returns that created folder.
+// Never trashes or moves anything. Prevented: two tabs of one browser creating the same folder at the same
+// time (lookup and create run under one Web Lock). Not prevented: two devices at the same moment, a browser
+// without Web Locks, or a Drive listing that lags a create (inferred, not checked live). Such duplicates stay
+// until someone removes them; reads (archive.ts) cover every same-named copy.
 export async function ensureFolder(accessToken: string, name: string, parentId?: string): Promise<DriveFile> {
   const key = `${parentId ?? 'root'}:${name}`
   const inFlight = ensureFolderLocks.get(key)
   if (inFlight) return inFlight
 
-  const promise = (async () => {
+  const promise = withCrossTabLock(`ensureFolder:${key}`, async () => {
     const matches = await findFolders(accessToken, name, parentId)
-    return matches[0] ?? createFolder(accessToken, name, parentId)
-  })()
+    if (matches.length) return [...matches].sort(oldestFirst)[0]
+    return createFolder(accessToken, name, parentId)
+  })
 
   ensureFolderLocks.set(key, promise)
   try {
@@ -170,6 +183,11 @@ export async function ensureFolder(accessToken: string, name: string, parentId?:
   } finally {
     ensureFolderLocks.delete(key)
   }
+}
+
+// Oldest first; id breaks a tie, so every caller that sees the same copies returns the same one.
+function oldestFirst(a: DriveFile, b: DriveFile): number {
+  return (a.createdTime ?? '').localeCompare(b.createdTime ?? '') || a.id.localeCompare(b.id)
 }
 
 // Writes a file (text or binary) into a folder, replacing any existing file of

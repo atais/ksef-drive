@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from './driveApi'
 import { createFakeDrive, type FakeDrive } from '../test/fakeDrive'
+import { failNext, fakeWebLocks } from '../test/helpers'
 
 const TOKEN = 'test-token'
 let drive: FakeDrive
@@ -149,6 +150,133 @@ describe('ensureFolder', () => {
     expect(drive.paths()).toEqual([`${name}/`])
   })
 })
+
+describe('ensureFolder under a parent (B3): one copy across tabs; copies are never merged or trashed', () => {
+  // A second module instance, as a second browser tab has: its own in-tab lock.
+  async function otherTab(): Promise<typeof api> {
+    vi.resetModules()
+    return import('./driveApi')
+  }
+
+  // A same-named folder made on purpose, as another tab's create would (drive.seed would reuse the first one).
+  async function newCopy(parent: string, name: string): Promise<string> {
+    const response = await drive.fetch('https://www.googleapis.com/drive/v3/files', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder', parents: [parent] }),
+    })
+    return ((await response.json()) as { id: string }).id
+  }
+
+  // The value of one query parameter of a request label (method, path and query string).
+  const paramOf = (label: string, key: string) => new URLSearchParams(label.slice(label.indexOf('?'))).get(key)
+  const patches = () => drive.requests.filter((r) => r.startsWith('PATCH'))
+
+  it('two tabs creating the folder at once share one Web Lock and end with one copy', async () => {
+    const parent = drive.seed('p')
+    const locks = fakeWebLocks()
+    vi.stubGlobal('navigator', { locks })
+    const tabA = await otherTab()
+    const tabB = await otherTab()
+
+    const [a, b] = await Promise.all([tabA.ensureFolder(TOKEN, '_Koszty', parent), tabB.ensureFolder(TOKEN, '_Koszty', parent)])
+
+    expect(a.id).toBe(b.id)
+    expect(drive.paths()).toEqual(['p/', 'p/_Koszty/'])
+    expect(locks.names).toEqual([`ensureFolder:${parent}:_Koszty`, `ensureFolder:${parent}:_Koszty`])
+  })
+
+  it('without navigator.locks, concurrent calls in one tab still share one lookup and create', async () => {
+    vi.stubGlobal('navigator', {})
+    const parent = drive.seed('p')
+
+    const results = await Promise.all([1, 2, 3].map(() => api.ensureFolder(TOKEN, '_Koszty', parent)))
+
+    expect(new Set(results.map((f) => f.id)).size).toBe(1)
+    expect(drive.paths()).toEqual(['p/', 'p/_Koszty/'])
+  })
+
+  it('a failed lookup releases the Web Lock, so the next call goes through', async () => {
+    const parent = drive.seed('p')
+    vi.stubGlobal('navigator', { locks: fakeWebLocks() })
+    failNext(drive, (method, url) => method === 'GET' && url.searchParams.get('q')?.includes(`name='_Koszty'`) === true)
+
+    await expect(api.ensureFolder(TOKEN, '_Koszty', parent)).rejects.toThrow('Drive API error: 500')
+    const folder = await api.ensureFolder(TOKEN, '_Koszty', parent)
+
+    expect(folder.name).toBe('_Koszty')
+    expect(drive.paths()).toEqual(['p/', 'p/_Koszty/'])
+  })
+
+  it('a create is returned as it is: a listing that lags behind it does not fail the call', async () => {
+    const parent = drive.seed('p')
+    let created = false
+    // After the create, every listing of the folder answers "none yet", as a lagging Drive would.
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input))
+      const laggingListing = created && (init?.method ?? 'GET') === 'GET' && url.searchParams.get('q')?.includes(`name='_Koszty'`) === true
+      if (laggingListing) return new Response('{"files":[]}')
+      const response = await drive.fetch(input, init)
+      if (init?.method === 'POST') created = true
+      return response
+    })
+
+    const folder = await api.ensureFolder(TOKEN, '_Koszty', parent)
+
+    expect(drive.entriesAt('p/_Koszty').map((entry) => entry.id)).toEqual([folder.id])
+    expect(drive.requests[drive.requests.length - 1].startsWith('POST')).toBe(true)
+  })
+
+  it('a lookup that finds two copies returns the oldest, and moves and trashes nothing', async () => {
+    const parent = drive.seed('p')
+    const newer = await newCopy(parent, '_Koszty')
+    await api.uploadFile(TOKEN, newer, new File(['b'], 'b.xml'))
+    const older = await newCopy(parent, '_Koszty')
+    // The newer copy is listed first (created first), so only the createdTime tells them apart.
+    drive.setCreatedTime(newer, '2030-01-01T00:00:00.000Z')
+
+    const kept = await api.ensureFolder(TOKEN, '_Koszty', parent)
+
+    expect(kept.id).toBe(older)
+    expect(drive.entriesAt('p/_Koszty').map((entry) => entry.id)).toEqual([newer, older])
+    expect(patches()).toEqual([])
+  })
+
+  it('copies with equal createdTime: the smaller id is returned, and nothing moves', async () => {
+    const parent = drive.seed('p')
+    const first = await newCopy(parent, '_Koszty')
+    const second = await newCopy(parent, '_Koszty')
+    drive.setCreatedTime(first, '2030-01-01T00:00:00.000Z')
+    drive.setCreatedTime(second, '2030-01-01T00:00:00.000Z')
+
+    const kept = await api.ensureFolder(TOKEN, '_Koszty', parent)
+
+    expect(kept.id).toBe([first, second].sort((a, b) => a.localeCompare(b))[0])
+    expect(patches()).toEqual([])
+  })
+
+  it('at My Drive root the oldest copy is returned, and nothing is moved or trashed', async () => {
+    const first = drive.seed('Shared')
+    await newCopy('root', 'Shared')
+
+    const kept = await api.ensureFolder(TOKEN, 'Shared')
+
+    expect(kept.id).toBe(first)
+    expect(drive.entriesAt('Shared')).toHaveLength(2)
+    expect(patches()).toEqual([])
+  })
+
+  it('findFolders asks for createdTime, which the oldest-copy choice needs', async () => {
+    const parent = drive.seed('p')
+    await newCopy(parent, '_Koszty')
+
+    const [folder] = await api.findFolders(TOKEN, '_Koszty', parent)
+
+    expect(paramOf(drive.requests[drive.requests.length - 1], 'fields')).toBe('files(id,name,createdTime)')
+    expect(folder.createdTime).toEqual(expect.any(String))
+  })
+})
+
 
 describe('deleteFile', () => {
   it('moves the file to the trash with PATCH trashed:true, never a DELETE', async () => {

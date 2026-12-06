@@ -5,7 +5,8 @@
 // swallows errors; tests assert that list is empty.
 // Modelled: list with q (clauses 'ID' in parents, name|mimeType =|!=, trashed=; q strings
 // honour only \\ and \' escapes; nextPageToken returned, pageToken refused), metadata and
-// media GET, create (JSON, multipart), media update, PATCH trashed, PATCH move.
+// media GET, create (JSON, multipart), media update, PATCH trashed, PATCH move. Fields: id, name,
+// mimeType, parents, kind, createdTime (RFC 3339; creation order unless setCreatedTime changes it).
 // Refused with Drive's JSON error: missing id (404), file as parent (400), moving from a
 // non-parent (403). Drive behaviour here is from its docs and inference, not checked live.
 
@@ -13,7 +14,9 @@ const API_ORIGIN = 'https://www.googleapis.com'
 const ROOT = 'root'
 const FOLDER = 'application/vnd.google-apps.folder'
 const DEFAULT_FIELDS = ['kind', 'id', 'name', 'mimeType']
-const FIELD_NAMES = new Set(['kind', 'id', 'name', 'mimeType', 'parents'])
+const FIELD_NAMES = new Set(['kind', 'id', 'name', 'mimeType', 'parents', 'createdTime'])
+// Each new node is one second younger than the last.
+const CLOCK_START = Date.UTC(2026, 0, 1)
 const CR = 13
 const LF = 10
 const DASH = 45
@@ -33,6 +36,7 @@ interface Node {
   mimeType: string
   parents: string[]
   trashed: boolean
+  createdTime: string
   bytes: Bytes
 }
 
@@ -53,6 +57,8 @@ export interface FakeDrive {
   hideMetadata(id: string): void
   /** GET metadata of this id omits `parents`: a shared folder whose ancestors are not visible. */
   hideParents(id: string): void
+  /** Sets the createdTime of one id (RFC 3339), e.g. to make a copy older than one listed before it. */
+  setCreatedTime(id: string, createdTime: string): void
   /** Live entries as "a/b/c", folders with a trailing "/", sorted. */
   paths(): string[]
   entriesAt(path: string): Array<{ id: string; mimeType: string }>
@@ -60,7 +66,15 @@ export interface FakeDrive {
   bytesAt(path: string): Bytes
 }
 
-const ROOT_NODE: Node = { id: ROOT, name: 'My Drive', mimeType: FOLDER, parents: [], trashed: false, bytes: new Uint8Array(0) }
+const ROOT_NODE: Node = {
+  id: ROOT,
+  name: 'My Drive',
+  mimeType: FOLDER,
+  parents: [],
+  trashed: false,
+  createdTime: new Date(CLOCK_START - 1000).toISOString(),
+  bytes: new Uint8Array(0),
+}
 
 // Thrown for a Drive error response (not for an unmodelled request).
 class HttpError extends Error {
@@ -224,7 +238,16 @@ export function createFakeDrive(token = 'test-token'): FakeDrive {
   let nextId = 1
 
   const addNode = (name: string, mimeType: string, parents: string[], bytes: Bytes = new Uint8Array(0)): Node => {
-    const node: Node = { id: `fake-${nextId++}`, name, mimeType, parents, trashed: false, bytes }
+    const n = nextId++
+    const node: Node = {
+      id: `fake-${n}`,
+      name,
+      mimeType,
+      parents,
+      trashed: false,
+      createdTime: new Date(CLOCK_START + n * 1000).toISOString(),
+      bytes,
+    }
     nodes.set(node.id, node)
     return node
   }
@@ -284,6 +307,7 @@ export function createFakeDrive(token = 'test-token'): FakeDrive {
       if (field === 'id') out.id = node.id
       if (field === 'name') out.name = node.name
       if (field === 'mimeType') out.mimeType = node.mimeType
+      if (field === 'createdTime') out.createdTime = node.createdTime
       if (field === 'parents' && node.parents.length > 0 && !noParents.has(node.id)) out.parents = node.parents
     }
     return out
@@ -469,6 +493,9 @@ export function createFakeDrive(token = 'test-token'): FakeDrive {
     },
     hideParents: id => {
       noParents.add(id)
+    },
+    setCreatedTime: (id, createdTime) => {
+      findNode(id).createdTime = createdTime
     },
     paths: () => live().map(node => pathOf(node) + (node.mimeType === FOLDER ? '/' : '')).sort(),
     entriesAt: path =>
