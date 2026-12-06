@@ -254,24 +254,22 @@ export async function uploadFile(accessToken: string, folderId: string, file: Fi
   return response.json()
 }
 
-// Human-readable path of a folder, e.g. "My Drive / Work / ksef-drive". Where an
-// ancestor is unreadable (e.g. a shared folder's parents) the path starts with "…".
+// Human-readable path of a folder, e.g. "My Drive / Work / ksef-drive", full depth. A request error
+// throws to the caller. "…" marks a folder whose parents Drive does not return (a shared folder the
+// user cannot see above), unless it is My Drive. A folder already seen ends the walk (cycle guard).
 export async function folderPath(accessToken: string, folderId: string): Promise<string> {
   const names: string[] = []
+  const visited = new Set<string>()
   let id: string | undefined = folderId
-  for (let depth = 0; id && depth < 20; depth++) {
-    try {
-      const response = await driveFetch(accessToken, `${DRIVE_API}/files/${id}?fields=name,parents`)
-      const data: { name: string; parents?: string[] } = await response.json()
-      names.unshift(data.name)
-      id = data.parents?.[0]
-      // Without metadata access a missing parent means the rest of the path is
-      // hidden from us; only My Drive itself is really the top.
-      if (!id && data.name !== 'My Drive') names.unshift('…')
-    } catch {
-      names.unshift('…')
-      break
-    }
+  while (id && !visited.has(id)) {
+    visited.add(id)
+    const response = await driveFetch(accessToken, `${DRIVE_API}/files/${id}?fields=name,parents`)
+    const data: { name: string; parents?: string[] } = await response.json()
+    names.unshift(data.name)
+    id = data.parents?.[0]
+    // Without metadata access a missing parent means the rest of the path is
+    // hidden from us; only My Drive itself is really the top.
+    if (!id && data.name !== 'My Drive') names.unshift('…')
   }
   return names.join(' / ')
 }

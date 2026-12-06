@@ -148,3 +148,5 @@ Components read state from `app/` singletons (`session`, `navigation`, `categori
 - Single-page app, no routing library (sidebar navigation)
 - Client-side OAuth only (no backend service)
 - KSeF requires Polish tax ID + credentials
+- Drive folder listings return at most 1000 entries: `queryFiles` (`src/gdrive/driveApi.ts:66-77`) reads one page and does not follow `nextPageToken`. The expected-to-fail test in `driveApi.test.ts` records it.
+- When Drive already holds two same-named `.config`, year or month folders, the app uses the oldest one.

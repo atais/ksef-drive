@@ -1,8 +1,8 @@
 // In-memory fake of the Drive v3 subset that src/gdrive/driveApi.ts calls.
 // Install per test: vi.stubGlobal('fetch', fake.fetch). Bearer token must match (else 401).
 // A request outside the modelled shapes throws, naming method, path and reason (a q
-// clause: the clause). The same message goes to `unsupported`, because folderPath()
-// swallows errors; tests assert that list is empty.
+// clause: the clause). The same message goes to `unsupported`, so a caller that swallows
+// the throw cannot hide it; tests assert that list is empty.
 // Modelled: list with q (clauses 'ID' in parents, name|mimeType =|!=, trashed=; q strings
 // honour only \\ and \' escapes; nextPageToken returned, pageToken refused), metadata and
 // media GET, create (JSON, multipart), media update, PATCH trashed, PATCH move. Fields: id, name,

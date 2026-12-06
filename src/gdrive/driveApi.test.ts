@@ -13,7 +13,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
-  // folderPath() swallows errors, so a request the fake refused would otherwise pass silently.
+  // A request the fake refused is recorded here too, so a caller that swallows the error cannot hide it.
   expect(drive.unsupported).toEqual([])
 })
 
@@ -29,7 +29,8 @@ describe('queryFiles', () => {
     expect(qOf(drive.requests[0])).toBe("name='a.xml' and trashed=false")
   })
 
-  it.fails('returns every match, not only the first page of 1000 (nextPageToken is dropped, driveApi.ts:55-57)', async () => {
+  // B7: the Drive listing cap is a documented known limitation (README "Known Limitations"). Keep this failing test as its record.
+  it.fails('returns every match, not only the first page of 1000 (nextPageToken is dropped, driveApi.ts:66-77)', async () => {
     for (let i = 0; i < 1001; i++) drive.seed(`big/f${i}.txt`, '')
     const files = await api.queryFiles(TOKEN, ['trashed=false'])
     expect(files).toHaveLength(1001)
@@ -401,26 +402,41 @@ describe('folderPath', () => {
     expect(await api.folderPath(TOKEN, id)).toBe('My Drive / ksef-drive / 2024 / 03')
   })
 
-  it('starts with … when an ancestor is not readable', async () => {
+  // B8/D: a request error throws, so no partial path is shown. The caller (session.svelte.ts) keeps archivePath ''
+  // and ArchiveLocation.svelte falls back to the folder name.
+  it('throws when an ancestor cannot be read (404), instead of showing a partial path', async () => {
     const ksef = drive.seed('ksef-drive')
     const child = drive.seed('ksef-drive/2024')
     drive.hideMetadata(ksef)
-    expect(await api.folderPath(TOKEN, child)).toBe('… / 2024')
+    await expect(api.folderPath(TOKEN, child)).rejects.toThrow('Drive API error: 404')
   })
 
-  it('starts with … when an ancestor has no parents in its metadata, e.g. a shared folder (driveApi.ts:221)', async () => {
+  it('starts with … when an ancestor has no parents in its metadata, e.g. a shared folder (driveApi.ts:272)', async () => {
     const shared = drive.seed('shared-with-me')
     const child = drive.seed('shared-with-me/2024')
     drive.hideParents(shared)
     expect(await api.folderPath(TOKEN, child)).toBe('… / shared-with-me / 2024')
   })
 
-  it.fails("throws on an auth error instead of showing '…' (driveApi.ts:222-224)", async () => {
+  it("throws on an auth error instead of showing '…'", async () => {
     const id = drive.seed('ksef')
     await expect(api.folderPath('wrong-token', id)).rejects.toThrow('Drive API error: 401')
   })
 
-  it.todo('marks a path cut at 20 levels (inferred from driveApi.ts:213-226: no marker when the loop ends; not run)')
+  // B8/D: no depth marker. 25 levels, from the 20-level cap that used to cut the path.
+  it('prints a 25-level path in full, with no depth marker', async () => {
+    const names = Array.from({ length: 25 }, (_, i) => `level-${i + 1}`)
+    const deepest = drive.seed(names.join('/'))
+    expect(await api.folderPath(TOKEN, deepest)).toBe(['My Drive', ...names].join(' / '))
+  })
+
+  // B8/D cycle guard: a folder moved into its own child makes b -> a -> b. The walk stops at the repeat, once each.
+  it('ends a walk that comes back to a folder it has seen, once each, with no marker (cycle guard)', async () => {
+    const a = drive.seed('a')
+    const b = drive.seed('a/b')
+    await api.moveFile(TOKEN, a, 'root', b)
+    expect(await api.folderPath(TOKEN, b)).toBe('a / b')
+  })
 })
 
 describe('deleteFileByName', () => {
