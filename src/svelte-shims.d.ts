@@ -6,7 +6,6 @@ declare module '*.svelte' {
 
 declare const __APP_VERSION__: string
 
-// Vendored official KSeF PDF generator ships no typings (see ksef/invoicePdf.ts).
 declare module '@akmf/ksef-fe-invoice-converter' {
   export function generateInvoice(
     file: File,

@@ -11,8 +11,6 @@
   function handleKeydown(e: KeyboardEvent) {
     if (!request) return
     if (e.key === 'Escape') confirmDialog.answer(false)
-    // Enter confirms, except for a destructive question: a stray keystroke
-    // shouldn't be what deletes a category and every file in it.
     if (e.key === 'Enter' && !request.danger) confirmDialog.answer(true)
   }
 </script>

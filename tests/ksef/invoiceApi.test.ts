@@ -12,7 +12,6 @@ let api: typeof import('../../src/ksef/invoiceApi')
 
 const invoice = (ksefNumber: string): Partial<InvoiceMetadata> => ({ ksefNumber })
 
-// Answers every metadata query with the page the test picks for (subjectType, pageOffset).
 function metadataPages(pick: (subjectType: string, pageOffset: number) => Page) {
   fetchMock.mockImplementation(async (url: string, req: RequestInit) => {
     const pageOffset = Number(new URL(url).searchParams.get('pageOffset'))
@@ -84,9 +83,6 @@ describe('queryAllInvoicesMetadata', () => {
     expect(fetchMock).toHaveBeenCalledTimes(4)
   })
 
-  // KSeF stops answering at 10 000 records per filter set (open-api.json:6191); the
-  // rest of the range is then missing, so the sync must fail instead of looking complete.
-  // Only offset 0 is truncated and hasMore, so a missing throw ends the test instead of looping.
   it('throws when KSeF truncates the result at its record limit', async () => {
     metadataPages((subjectType, pageOffset) =>
       subjectType === 'Subject1' && pageOffset === 0
@@ -109,10 +105,7 @@ describe('queryAllInvoicesMetadata', () => {
     expect(subject1Calls).toHaveLength(1)
   })
 
-  // KSeF's pageOffset is a page index (open-api.json: "Indeks pierwszej strony wynikow (0 = pierwsza strona)").
   it('follows hasMore with page-index offsets 0, 1, 2', async () => {
-    // Subject1 has three pages; page index n is the nth page. Any other index is empty,
-    // as the real API answers an offset past the last page.
     const pages: Record<number, Page> = {
       0: { hasMore: true, invoices: [invoice('P0')] },
       1: { hasMore: true, invoices: [invoice('P1')] },

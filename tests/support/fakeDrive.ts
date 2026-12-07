@@ -1,21 +1,8 @@
-// In-memory fake of the Drive v3 subset that src/gdrive/driveApi.ts calls.
-// Install per test: vi.stubGlobal('fetch', fake.fetch). Bearer token must match (else 401).
-// A request outside the modelled shapes throws, naming method, path and reason (a q
-// clause: the clause). The same message goes to `unsupported`, so a caller that swallows
-// the throw cannot hide it; tests assert that list is empty.
-// Modelled: list with q (clauses 'ID' in parents, name|mimeType =|!=, trashed=; q strings
-// honour only \\ and \' escapes; nextPageToken returned, pageToken refused), metadata and
-// media GET, create (JSON, multipart), media update, PATCH trashed, PATCH move. Fields: id, name,
-// mimeType, parents, kind, createdTime (RFC 3339; creation order unless setCreatedTime changes it).
-// Refused with Drive's JSON error: missing id (404), file as parent (400), moving from a
-// non-parent (403). Drive behaviour here is from its docs and inference, not checked live.
-
 const API_ORIGIN = 'https://www.googleapis.com'
 const ROOT = 'root'
 const FOLDER = 'application/vnd.google-apps.folder'
 const DEFAULT_FIELDS = ['kind', 'id', 'name', 'mimeType']
 const FIELD_NAMES = new Set(['kind', 'id', 'name', 'mimeType', 'parents', 'createdTime'])
-// Each new node is one second younger than the last.
 const CLOCK_START = Date.UTC(2026, 0, 1)
 const CR = 13
 const LF = 10
@@ -47,19 +34,12 @@ interface Part {
 
 export interface FakeDrive {
   fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
-  /** "METHOD path?query" for every request seen. */
   requests: string[]
-  /** Refused requests, naming method, path and reason. */
   unsupported: string[]
-  /** Creates the folders on the path. With text, also a new file at its end. Returns the last id. */
   seed(path: string, text?: string): string
-  /** GET metadata of this id answers 404 while it stays listed: a folder whose parent is unreadable. */
   hideMetadata(id: string): void
-  /** GET metadata of this id omits `parents`: a shared folder whose ancestors are not visible. */
   hideParents(id: string): void
-  /** Sets the createdTime of one id (RFC 3339), e.g. to make a copy older than one listed before it. */
   setCreatedTime(id: string, createdTime: string): void
-  /** Live entries as "a/b/c", folders with a trailing "/", sorted. */
   paths(): string[]
   entriesAt(path: string): Array<{ id: string; mimeType: string }>
   textAt(path: string): string
@@ -76,7 +56,6 @@ const ROOT_NODE: Node = {
   bytes: new Uint8Array(0),
 }
 
-// Thrown for a Drive error response (not for an unmodelled request).
 class HttpError extends Error {
   status: number
   reason: string
@@ -104,12 +83,10 @@ function errorResponse(error: HttpError): Response {
   return json(body, error.status)
 }
 
-// Drive's q strings: 'x' with \\ and \' escapes.
 function unquote(value: string): string {
   return value.replace(/\\(.)/g, '$1')
 }
 
-// Splits q on " and " that sits outside quoted strings.
 function splitClauses(q: string): string[] {
   const clauses: string[] = []
   let current = ''
@@ -150,7 +127,6 @@ function indexOfBytes(hay: Bytes, needle: number[]): number {
   return -1
 }
 
-// ponytail: naive splitter on the fixed boundary; content containing "\r\n--<boundary>" would break it (driveApi uses one fixed boundary).
 function parseMultipart(bytes: Bytes, boundary: string): Part[] {
   const delimiter = encoder.encode(`--${boundary}`)
   const starts: number[] = []
@@ -164,7 +140,6 @@ function parseMultipart(bytes: Bytes, boundary: string): Part[] {
     if (bytes[after] === DASH && bytes[after + 1] === DASH) return parts
     const next = starts[k + 1]
     if (next === undefined) break
-    // Between the CRLF after this delimiter and the CRLF before the next one.
     const raw = bytes.slice(after + 2, next - 2)
     const split = indexOfBytes(raw, CRLF_CRLF)
     if (split < 0) refuse('multipart part without a header block')
@@ -252,7 +227,6 @@ export function createFakeDrive(token = 'test-token'): FakeDrive {
     return node
   }
 
-  // Effective trash: the node or any ancestor is trashed.
   const isTrashed = (node: Node, depth = 0): boolean => {
     if (node.trashed) return true
     if (depth > 100) refuse(`parent cycle at ${node.id}`)
@@ -279,13 +253,11 @@ export function createFakeDrive(token = 'test-token'): FakeDrive {
     return node
   }
 
-  // Changing My Drive itself is not modelled.
   const mutable = (id: string): Node => {
     if (id === ROOT) refuse('My Drive root cannot be changed')
     return findNode(id)
   }
 
-  // A parent must exist and be a folder; Drive refuses a file as parent.
   const folder = (id: string): Node => {
     const node = findNode(id)
     if (node.mimeType !== FOLDER) throw new HttpError(400, 'badRequest', `Invalid parent ${id}: not a folder.`)
@@ -299,7 +271,6 @@ export function createFakeDrive(token = 'test-token'): FakeDrive {
     return [value[0]]
   }
 
-  // Only the requested fields come back, as Drive does.
   const project = (node: Node, fields: string[]): Record<string, unknown> => {
     const out: Record<string, unknown> = {}
     for (const field of fields) {
@@ -352,7 +323,6 @@ export function createFakeDrive(token = 'test-token'): FakeDrive {
       kind: 'drive#fileList',
       incompleteSearch: false,
       files: matches.slice(0, pageSize).map(node => project(node, fields)),
-      // ponytail: no pageToken support. driveApi never sends one and drops nextPageToken (driveApi.ts:55-57).
       ...(matches.length > pageSize ? { nextPageToken: 'fake-next-page' } : {}),
     })
   }

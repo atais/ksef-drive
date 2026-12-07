@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFakeDrive, type FakeDrive } from '../support/fakeDrive'
 import type { FilingTarget } from '../../src/app/invoiceFiling'
 
-// Mocked with a factory so the vendored PDF converter (ksef/invoicePdf.ts, 3 MB) never loads.
 vi.mock('../../src/ksef/invoicePdf', () => ({ renderInvoicePdf: vi.fn() }))
 
 type Filing = typeof import('../../src/app/invoiceFiling')
@@ -25,7 +24,6 @@ const KOS = categoryPath(MONTH, KOSZTY)
 const SPR = categoryPath(MONTH, SPRZEDAZ)
 const NEXT_KOS = categoryPath(NEXT_MONTH, KOSZTY)
 
-// Folders that exist once anything is filed under the 2026 / 03.2026 layout.
 const ancestors = [`${ROOT}/`, `${ROOT}/2026/`, `${ROOT}/2026/${MONTH}/`]
 
 let drive: FakeDrive
@@ -35,7 +33,6 @@ let api: DriveApi
 let pdf: Pdf
 let xmlByNumber: Map<string, string>
 let ksefRequests: Array<{ method: string; url: string; authorization: string | null }>
-// The next Drive request this is true for answers 500 once, before it reaches the fake.
 let failNext: ((method: string, url: URL, body: string) => boolean) | null = null
 
 async function bodyText(body: RequestInit['body']): Promise<string> {
@@ -44,7 +41,6 @@ async function bodyText(body: RequestInit['body']): Promise<string> {
   return ''
 }
 
-// Drive calls go to the fake; KSeF calls answer from xmlByNumber (404 when absent, 401 without the session token).
 async function route(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
   const method = (init?.method ?? 'GET').toUpperCase()
@@ -75,7 +71,6 @@ beforeEach(async () => {
   ksefRequests = []
   failNext = null
   vi.stubGlobal('fetch', route)
-  // Dynamic imports after resetModules, so the modules and the mock share one instance.
   filing = await import('../../src/app/invoiceFiling')
   api = await import('../../src/gdrive/driveApi')
   pdf = await import('../../src/ksef/invoicePdf')
@@ -92,11 +87,8 @@ afterEach(() => {
 
 const target = (monthKey: string, category: string): FilingTarget => ({ rootFolderId: root, monthKey, category })
 
-// Live file paths under one folder (not the folders themselves).
 const filesIn = (folderPath: string) => drive.paths().filter(p => !p.endsWith('/') && p.startsWith(`${folderPath}/`))
 
-// The same invoice filed under both categories, as a second accept leaves it when the first accept's
-// invoicesDb.save failed (invoicesStore.svelte.ts:200-206): the pending entry has no record of the first copy.
 async function filedInKosztyAndSprzedaz(): Promise<void> {
   await filing.fileInvoice(TOKEN, SESSION, 'K1', target(MONTH, KOSZTY))
   await filing.fileInvoice(TOKEN, SESSION, 'K1', target(MONTH, SPRZEDAZ))
@@ -133,7 +125,6 @@ describe('fileInvoice', () => {
     expect(filesIn(KOS)).toEqual([`${KOS}/.K1.xml`, `${KOS}/K1.pdf`])
   })
 
-  // The PDF upload is the second Drive write of a filing: the XML is already in the folder when it fails.
   it('a PDF upload failure leaves the XML filed with no PDF, and a retry files both', async () => {
     failNext = (method, url, body) =>
       method === 'POST' && url.pathname.startsWith('/upload/drive/v3/files') && body.includes('"name":"K1.pdf"')
@@ -222,7 +213,6 @@ describe('unfileInvoice', () => {
     expect(filesIn(KOS)).toEqual([`${KOS}/.K2.xml`, `${KOS}/K2.pdf`])
   })
 
-  // Side effect, pinned: resolveFilingFolder (invoiceFiling.ts:52) runs ensureCategoryFolder (archive.ts:80), which creates the folders.
   it('unfiling into a month with no folder creates the folders and no files', async () => {
     await filing.unfileInvoice(TOKEN, 'K1', target('05.2026', KOSZTY))
 
@@ -288,14 +278,12 @@ describe('refileInvoice', () => {
       'Drive API error: 500'
     )
 
-    // Split: the XML is in the target folder, the PDF still in the source.
     expect(drive.paths()).toEqual(sorted([...ancestors, `${KOS}/`, `${SPR}/`, `${KOS}/.K1.xml`, `${SPR}/K1.pdf`]))
 
     const requestsBefore = drive.requests.length
     await filing.refileInvoice(TOKEN, 'K1', target(MONTH, SPRZEDAZ), target(MONTH, KOSZTY))
 
     expect(drive.paths()).toEqual(sorted([...ancestors, `${KOS}/`, `${SPR}/`, `${KOS}/.K1.xml`, `${KOS}/K1.pdf`]))
-    // The retry's only move is the PDF: the XML is not moved again.
     const kosId = drive.entriesAt(KOS)[0].id
     const spId = drive.entriesAt(SPR)[0].id
     expect(drive.requests.slice(requestsBefore).filter(r => r.includes('addParents'))).toEqual([
@@ -303,7 +291,6 @@ describe('refileInvoice', () => {
     ])
   })
 
-  // Setup for the item 5 bug 2 and S10 tests below: K1 filed into both categories, one XML and one PDF each.
   it('setup: K1 has one XML and one PDF in each of the two categories', async () => {
     await filedInKosztyAndSprzedaz()
 
@@ -312,7 +299,6 @@ describe('refileInvoice', () => {
     )
   })
 
-  // F5 (item 5 bug 2): the target already holds both copies; the refile leaves one of each, not two.
   it('refile into a category that already holds the copies leaves one copy of each there, not two (item 5 bug 2)', async () => {
     await filedInKosztyAndSprzedaz()
 
@@ -323,7 +309,6 @@ describe('refileInvoice', () => {
     expect(filesIn(SPR)).toEqual([])
   })
 
-  // F5 / S10: after that refile, unfile removes every copy in the category.
   it('unfile removes every XML and PDF copy from its folder, not just the first (S10)', async () => {
     await filedInKosztyAndSprzedaz()
     await filing.refileInvoice(TOKEN, 'K1', target(MONTH, SPRZEDAZ), target(MONTH, KOSZTY))

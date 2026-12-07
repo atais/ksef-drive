@@ -1,7 +1,5 @@
 <script lang="ts">
   interface Props {
-    // Nothing renders when there's no error, so call sites can pass a store's
-    // error field straight through without wrapping it in an {#if}.
     message: string | null | undefined
   }
 

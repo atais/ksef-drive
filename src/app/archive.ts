@@ -1,19 +1,3 @@
-// The shape of our Drive archive:
-//
-//   ksef-drive/
-//     .config/                  credentials + invoice DB + categories
-//     <yyyy>/
-//       <MM.yyyy>/
-//         _Sprzedaz/            sales invoices     \
-//         _Koszty/              cost invoices       > one folder per category
-//         Wyciagi/              bank statements    /
-//
-// The category folders are whatever categories.ts says they are — this module
-// only knows that each one is a subfolder of every month.
-//
-// This is app knowledge, not Drive knowledge, so it lives here rather than in
-// gdrive/ — that layer only understands files and folders.
-
 import {
   deleteFile,
   ensureFolder,
@@ -29,10 +13,6 @@ const ROOT_FOLDER_NAME = 'ksef-drive'
 const CONFIG_FOLDER_NAME = '.config'
 const YEAR_PATTERN = /^\d{4}$/
 
-// The app can see every folder it created or was handed through the Picker, so
-// more than one may be named `ksef-drive`. The real archive is the one whose
-// .config has files in it (credentials, invoice DB), not whichever Drive lists
-// first.
 export async function ensureArchiveRoot(accessToken: string): Promise<DriveFile> {
   const candidates = await findFolders(accessToken, ROOT_FOLDER_NAME)
   if (candidates.length < 2) return candidates[0] ?? ensureFolder(accessToken, ROOT_FOLDER_NAME)
@@ -51,8 +31,6 @@ export async function ensureConfigFolder(accessToken: string, rootFolderId: stri
   return folder.id
 }
 
-// Ensures <yyyy>/01.<yyyy> .. 12.<yyyy> all exist under the archive root for
-// the given date's year, plus a subfolder per category inside each month.
 export async function ensureYearFolders(
   accessToken: string,
   rootFolderId: string,
@@ -75,8 +53,6 @@ export async function ensureYearFolders(
   )
 }
 
-// Resolves (creating if missing) a specific month's category subfolder, e.g.
-// ksef-drive/2026/03.2026/_Koszty.
 export async function ensureCategoryFolder(
   accessToken: string,
   rootFolderId: string,
@@ -101,8 +77,6 @@ export interface YearFolder {
   months: MonthFolder[]
 }
 
-// Builds the year/month folder tree for the sidebar. Years descending (most
-// recent work first), months ascending.
 export async function listYearMonthTree(accessToken: string, rootFolderId: string): Promise<YearFolder[]> {
   const topFolders = await listSubfolders(accessToken, rootFolderId)
   const yearFolders = topFolders.filter((folder) => YEAR_PATTERN.test(folder.name))
@@ -123,14 +97,11 @@ export async function listYearMonthTree(accessToken: string, rootFolderId: strin
   return years.sort((a, b) => b.name.localeCompare(a.name))
 }
 
-// Every month folder in the archive, flattened — the set a category folder
-// has to be added to or removed from.
 async function listAllMonthFolders(accessToken: string, rootFolderId: string): Promise<MonthFolder[]> {
   const years = await listYearMonthTree(accessToken, rootFolderId)
   return years.flatMap((year) => year.months)
 }
 
-// Creates a new category's folder in every existing month.
 export async function createCategoryFolders(
   accessToken: string,
   rootFolderId: string,
@@ -140,8 +111,6 @@ export async function createCategoryFolders(
   await Promise.all(months.map((month) => ensureFolder(accessToken, categoryName, month.id)))
 }
 
-// Every folder of a category, in every month. A month can hold more than one folder of the same name
-// (two tabs racing), and they all count as the one category.
 async function findCategoryFolders(
   accessToken: string,
   rootFolderId: string,
@@ -157,8 +126,6 @@ async function findCategoryFolders(
   return found.flat()
 }
 
-// How many files sit in a category across the whole archive. Deleting a
-// category takes them with it, so the UI asks before doing that.
 export async function countCategoryFiles(
   accessToken: string,
   rootFolderId: string,
@@ -173,13 +140,9 @@ export async function countCategoryFiles(
 
 export interface CategoryRemoval {
   folders: number
-  // Names of the files that went with the folders. Filed invoices are keyed by
-  // filename, so this is what tells the invoice DB which entries to unfile.
   files: string[]
 }
 
-// Removes a category's folder from every month, contents and all. Drive
-// deletes a folder's descendants along with it.
 export async function removeCategoryFolders(
   accessToken: string,
   rootFolderId: string,
@@ -203,18 +166,12 @@ export interface CategorySection {
   files: DriveFile[]
 }
 
-// Lists the files in each category subfolder of a month, in category order. A
-// missing subfolder yields an empty section rather than being dropped, so the
-// page layout stays stable. Folders that aren't configured categories (an older
-// archive's own layout, say) follow as plain "other" sections, so nothing
-// sitting in a month is hidden.
 export function listMonthCategories(
   accessToken: string,
   monthFolderId: string,
   categories: Category[]
 ): Promise<CategorySection[]> {
   return listSubfolders(accessToken, monthFolderId).then((subfolders) => {
-    // Same-named folders are one category: the files of all of them are listed together.
     const filesNamed = async (name: string): Promise<DriveFile[]> =>
       (
         await Promise.all(

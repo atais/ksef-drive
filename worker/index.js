@@ -1,6 +1,3 @@
-// Cloudflare Worker: CORS proxy for the KSeF v2 API.
-// Only forwards requests from ALLOWED_ORIGIN and only to KSEF_TARGET.
-
 const KSEF_TARGET = 'https://api.ksef.mf.gov.pl/v2'
 const ALLOWED_ORIGIN = 'https://atais.github.io'
 

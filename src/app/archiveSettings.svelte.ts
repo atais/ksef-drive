@@ -1,9 +1,3 @@
-// Archive-wide settings that aren't categories or credentials. Persisted as
-// JSON in the archive's .config folder so they follow the archive.
-//
-// Today that is just the name of the marker file ("komplet") dropped in a month
-// folder to tell the accountant everything for that month is there.
-
 import { readJsonFile, writeJsonFile } from '../gdrive/driveApi'
 import { i18n } from './i18n.svelte'
 import { session } from './session.svelte'
@@ -16,8 +10,6 @@ interface StoredSettings {
   completionName?: string
 }
 
-// A name Drive would accept but that would be confusing or unusable as a
-// marker: empty, or containing a slash.
 export function validateCompletionName(name: string): string | null {
   const trimmed = name.trim()
   if (!trimmed) return i18n.t('settings.completionEmpty')

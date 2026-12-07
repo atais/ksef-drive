@@ -1,4 +1,3 @@
-// Minimal i18n: flat key -> {pl, en} dict, one runes signal for the active language.
 import { pl } from './i18n/pl'
 import { en } from './i18n/en'
 

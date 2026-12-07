@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TaskState } from '../../src/app/task.svelte'
 
-// Imports the runes module (`$state` / `$derived` in task.svelte.ts): proves the
-// Svelte plugin compiles .svelte.ts files under Vitest.
 describe('TaskState', () => {
   it('is busy inside the action and idle after it, returning the value', async () => {
     const state = new TaskState()
@@ -26,7 +24,6 @@ describe('TaskState', () => {
     expect(state.error).toBe('boom')
     expect(state.busy).toBe(false)
   })
-  // F7: busy and error are per key, so one row's action doesn't clobber another's.
   it('tracks busy per key: another key starting or finishing leaves this key busy', async () => {
     const state = new TaskState()
     let finishA!: () => void
@@ -40,7 +37,6 @@ describe('TaskState', () => {
     expect(state.busy).toBe(false)
   })
 
-  // Before the fix: the stale error stayed on the banner after the later success.
   it('clears an old error when a later action starts and nothing else is running', async () => {
     const state = new TaskState()
     await state.run('fallback', async () => {

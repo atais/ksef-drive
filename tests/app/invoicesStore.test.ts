@@ -9,7 +9,6 @@ const TOKEN = 'test-token'
 const YEAR_2026 = 'ksef-drive/.config/invoices_db_2026.json'
 
 let drive: FakeDrive
-// Fresh module instances per test: the stores are singletons.
 let invoicesDb: typeof import('../../src/app/invoicesDbStore.svelte').invoicesDb
 let session: typeof import('../../src/app/session.svelte').session
 let InvoicesStore: typeof import('../../src/app/invoicesStore.svelte').InvoicesStore
@@ -39,8 +38,6 @@ afterEach(() => {
 })
 
 describe('invoices page: filing needs a loaded DB (F1)', () => {
-  // Before the fix: accept went on to the KSeF step and the Drive upload while the DB was reloading.
-  // Here the KSeF session is absent, so the failure text is the KSeF one, not the DB one.
   it('accepting while the DB reloads files nothing and says why', async () => {
     drive.seed(YEAR_2026, '{}')
     await invoicesDb.load()
@@ -55,7 +52,6 @@ describe('invoices page: filing needs a loaded DB (F1)', () => {
   })
 })
 
-// Holds every Drive request until the returned release() runs, so a DB reload stays in progress.
 function holdAll(): () => void {
   const real = drive.fetch
   let release!: () => void
@@ -85,7 +81,6 @@ describe('invoices page: "from" date (F4)', () => {
 })
 
 describe('invoices page: unaccept, ignore and move need a loaded DB (F1)', () => {
-  // A filed invoice, so each action would otherwise reach Drive. The guard must refuse before any Drive call.
   const filed = {
     metadata: { ksefNumber: 'A' } as InvoiceMetadata,
     accepted: true,

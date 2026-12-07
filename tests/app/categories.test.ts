@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 
-// i18n.svelte.ts reads localStorage when it loads, and Node has none. Stub it
-// to the English dictionary before the import below is evaluated.
 vi.hoisted(() => vi.stubGlobal('localStorage', { getItem: () => 'en', setItem: () => {} }))
 
 import {

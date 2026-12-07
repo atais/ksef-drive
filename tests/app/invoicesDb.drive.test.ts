@@ -5,7 +5,6 @@ import { loadInvoicesDb, saveInvoicesDb, unfileEntries, type InvoiceDbEntry, typ
 
 const TOKEN = 'test-token'
 const CONFIG = 'ksef-drive/.config'
-// Stamps for the entry's copies: LATER is the move, EARLIER the copy it replaced.
 const EARLIER = '2026-03-01T10:00:00.000Z'
 const LATER = '2026-03-02T10:00:00.000Z'
 
@@ -23,18 +22,14 @@ afterEach(() => {
   expect(drive.unsupported).toEqual([])
 })
 
-// The keys of the year file on Drive, read back from the fake.
 const keysIn = (year: number) => Object.keys(JSON.parse(drive.textAt(`${CONFIG}/invoices_db_${year}.json`))).sort()
 
-// The id of a year file on Drive, for failing one write.
 const idOf = (year: number) => drive.entriesAt(`${CONFIG}/invoices_db_${year}.json`)[0].id
 
-// A moved entry: A saved under 2026, and the 2025 file exists (empty).
 async function seedA2026(): Promise<void> {
   await saveInvoicesDb(TOKEN, config, { A: entry('A', '03.2026') }, ['2026', '2025'])
 }
 
-// Checked by a plain test too: it.fails passes on any throw, so a broken setup inside it.fails would hide there.
 function expectSeedA2026(): void {
   expect(keysIn(2026)).toEqual(['A'])
   expect(keysIn(2025)).toEqual([])
@@ -54,7 +49,6 @@ describe('loadInvoicesDb', () => {
     expect(drive.paths()).toEqual(before)
   })
 
-  // Pinned, Suspected bug S6 (invoicesDb.ts:50-54): one bad year file rejects the whole load.
   it('throws a SyntaxError when one year file is not JSON, so no year loads (S6: invoicesDb.ts:50-54)', async () => {
     await saveInvoicesDb(TOKEN, config, { A: entry('A', '03.2026') }, ['2026'])
     drive.seed(`${CONFIG}/invoices_db_2024.json`, '{nie json')
@@ -95,7 +89,6 @@ describe('saveInvoicesDb', () => {
     const db: InvoicesDb = { A: entry('A', '03.2026'), B: entry('B', '12.2025') }
     await saveInvoicesDb(TOKEN, config, db, ['2026', '2025'])
 
-    // A changed in memory, but only 2025 is passed: the 2026 file keeps its old content.
     const changed: InvoicesDb = { A: entry('A', '03.2026', { accepted: false, category: null }), B: db.B }
     await saveInvoicesDb(TOKEN, config, changed, ['2025'])
 
@@ -105,7 +98,6 @@ describe('saveInvoicesDb', () => {
   it('a year left with no entries is written as {} and its file is kept, not deleted', async () => {
     await saveInvoicesDb(TOKEN, config, { A: entry('A', '03.2026'), B: entry('B', '12.2025') }, ['2026', '2025'])
 
-    // A is dropped from the db; 2026 is still passed, so its file must be rewritten empty.
     await saveInvoicesDb(TOKEN, config, { B: entry('B', '12.2025') }, ['2026'])
 
     expect(drive.textAt(`${CONFIG}/invoices_db_2026.json`)).toBe('{}')
@@ -138,7 +130,6 @@ describe('saveInvoicesDb', () => {
     expectSeedA2026()
   })
 
-  // M4: both years passed, so the old file is rewritten without A. The store passes only the new year and gets the old one from `saved`.
   it('an entry moved to another year, with both years passed: the old file becomes {} and the new file holds it', async () => {
     await seedA2026()
     await saveInvoicesDb(TOKEN, config, { A: entry('A', '12.2025') }, ['2025', '2026'])
@@ -154,10 +145,6 @@ describe('saveInvoicesDb', () => {
     expect(await loadInvoicesDb(TOKEN, config)).toEqual({ A: entry('A', '12.2025') })
   })
 
-  // M4, pinned. Suspected bug S9 (latent): with only the new year passed and no `saved` copies, the old file keeps
-  // its copy, and load picks one copy by listing order (invoicesDb.ts:53). The store always passes `saved`, so its
-  // moves drop the old copy (two-phase writes, invoicesDb.ts saveInvoicesDb). Sync never changes an existing
-  // monthKey (invoicesStore.svelte.ts:167-182), so replaceAll never moves an entry.
   it('an entry moved to another year, with only the new year passed: two files hold it and load returns one copy (S9)', async () => {
     await seedA2026()
     await saveInvoicesDb(TOKEN, config, { A: entry('A', '12.2025') }, ['2025'])
@@ -191,7 +178,6 @@ describe('saveInvoicesDb', () => {
     expect(uploads[1]).toContain(idOf(2026))
   })
 
-  // S8 (fixed by the order above): the new year is written first, so a failure there leaves the old year as it was.
   it('a failed new-year write does not lose a moved entry (S8)', async () => {
     await seedA2026()
     expectSeedA2026()
@@ -206,9 +192,6 @@ describe('saveInvoicesDb', () => {
     expect(await loadInvoicesDb(TOKEN, config)).toHaveProperty('A')
   })
 
-  // The other failure order: the new year is written, then the old year's write fails. A is in both files until
-  // the old file is rewritten. Both copies carry updatedAt; the move is newer, so load keeps the post-move copy.
-  // The save rejects, so the store keeps its years dirty and the next save rewrites them.
   it('a failed old-year write after the new year is written leaves the entry in both files; load keeps the newer copy', async () => {
     await saveInvoicesDb(TOKEN, config, { A: entry('A', '03.2026', { updatedAt: EARLIER }) }, ['2026', '2025'])
     failNext(drive, (method, url) => method === 'PATCH' && url.pathname === `/upload/drive/v3/files/${idOf(2026)}`)
@@ -222,8 +205,6 @@ describe('saveInvoicesDb', () => {
     expect((await loadInvoicesDb(TOKEN, config)).A.monthKey).toBe('12.2025')
   })
 
-  // The old copy is a legacy entry (no updatedAt, saved before the stamp existed); the move is stamped by the store.
-  // Exactly one stamped copy: it wins, so load keeps the post-move copy.
   it('a failed write after a move of a legacy entry: load keeps the stamped post-move copy', async () => {
     await seedA2026()
     failNext(drive, (method, url) => method === 'PATCH' && url.pathname === `/upload/drive/v3/files/${idOf(2026)}`)
@@ -238,14 +219,12 @@ describe('saveInvoicesDb', () => {
   })
 })
 
-// Seeds a year file from raw entries, so a test can place a copy in a file whose year does not match it.
 function seedYear(year: number, entries: InvoiceDbEntry[]): void {
   const db = Object.fromEntries(entries.map((e) => [e.metadata.ksefNumber, e]))
   drive.seed(`${CONFIG}/invoices_db_${year}.json`, JSON.stringify(db))
 }
 
 describe('loadInvoicesDb: an entry in two year files (B6)', () => {
-  // The file listing order is creation order in the fake, so each test seeds the file that must NOT win last.
   it('keeps the copy whose file year matches its monthKey, when the other file was listed later', async () => {
     seedYear(2025, [entry('A', '12.2025', { category: 'MATCH' })])
     seedYear(2026, [entry('A', '12.2025', { category: 'WRONG_FILE' })])

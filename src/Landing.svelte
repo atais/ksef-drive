@@ -38,7 +38,6 @@
     },
   ])
 
-  // Google Drive brand palette.
   const SECTION_BG: Record<string, string> = { blue: 'bg-[#2684FC]', yellow: 'bg-[#FFBA00]', green: 'bg-[#00AC47]' }
 </script>
 

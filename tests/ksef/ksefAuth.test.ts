@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// The XAdES signer is mocked: these tests cover the KSeF auth protocol, not the crypto.
-// Signing is faked to append a marker so the body sent to KSeF is checkable.
 vi.mock('../../src/ksef/xadesSigning', () => ({
   signXmlWithCertificate: vi.fn(async (xml: string) => `${xml}<signed/>`),
 }))
@@ -22,7 +20,6 @@ let fetchMock: ReturnType<typeof vi.fn>
 let authenticateWithKsef: typeof import('../../src/ksef/ksefAuth').authenticateWithKsef
 let signer: typeof import('../../src/ksef/xadesSigning')
 
-// Answers each fetch in order with the next reply.
 function replies(...list: Reply[]) {
   fetchMock.mockImplementation(async () => {
     const next = list.shift()
@@ -60,7 +57,6 @@ describe('authenticateWithKsef', () => {
     const result = await authenticateWithKsef(CREDENTIALS)
 
     expect(result).toEqual({ accessToken: TOKEN, refreshToken: TOKEN })
-    // fetch without a method is a GET.
     const calls = fetchMock.mock.calls.map(([url, req]) => `${req?.method ?? 'GET'} ${url}`)
     expect(calls).toEqual([
       `POST ${BASE}/auth/challenge`,
@@ -153,7 +149,6 @@ describe('authenticateWithKsef', () => {
 })
 
 describe('authenticateWithKsef failure status', () => {
-  // Before the fix: a plain Error without the status code, so callers matched on the message text.
   it('carries the KSeF status code of the failed auth operation', async () => {
     replies(challenge, init, { body: { status: { code: 460, description: 'Certyfikat odwołany' } } })
 

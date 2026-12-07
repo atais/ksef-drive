@@ -1,14 +1,8 @@
-// Form state for entering KSeF certificate credentials. Editing an existing
-// set is a fill-in-the-blanks affair: any field left untouched keeps whatever
-// was already saved, so the user can rotate just the key or just the password.
-
 import type { KsefCredentials } from '../ksef/ksefAuth'
 import { isValidNip, NIP_LENGTH, toNipInput } from '../ksef/nip'
 import { errorMessage } from './errors'
 import { i18n } from './i18n.svelte'
 
-// The two PEM fields the form uploads. Same handling for both, so the field
-// is a parameter rather than a pair of near-identical methods.
 export type PemField = 'certPem' | 'keyPem'
 
 function readFileAsText(file: File): Promise<string> {
@@ -45,8 +39,6 @@ export class CredentialsForm {
     this[field] = await readFileAsText(file)
   }
 
-  // Merges entered values over the saved ones and validates. Returns null and
-  // sets `error` when the result isn't usable.
   private build(): KsefCredentials | null {
     if (!isValidNip(this.nip)) {
       this.error = `NIP must be ${NIP_LENGTH} digits`

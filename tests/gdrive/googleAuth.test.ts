@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// Google Identity Services is a browser script. The test stands in for the one
-// `window.google` call requestGoogleAccessToken makes, and drives its callbacks.
 type TokenConfig = {
   callback: (response: { access_token: string; error?: string }) => void
   error_callback?: (error: { type: string }) => void
@@ -32,7 +30,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-// Resolves to the login outcome, or to 'still pending' after 50 ms.
 async function outcomeOf(login: Promise<string>): Promise<string> {
   const settled = login.then(
     (token) => `resolved ${token}`,
@@ -42,8 +39,6 @@ async function outcomeOf(login: Promise<string>): Promise<string> {
 }
 
 describe('requestGoogleAccessToken', () => {
-  // Before the fix: no error_callback was registered, so a closed popup never settled and the
-  // login spinner ran forever.
   it('rejects when the Google popup is closed, instead of never settling', async () => {
     const login = requestGoogleAccessToken('client-id', 'scope')
     await vi.waitFor(() => expect(config).toBeDefined())

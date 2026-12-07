@@ -1,12 +1,8 @@
-// Google Picker, for choosing an existing Drive folder to use as the archive
-// root, including ones shared with the user.
-
 import type { DriveFile } from './driveApi'
 
 const API_KEY = import.meta.env.VITE_GOOGLE_API_KEY
 const APP_ID = import.meta.env.VITE_GOOGLE_APP_ID
 
-// Just the slice of the Picker API used here.
 interface PickerBuilder {
   addView(view: unknown): PickerBuilder
   setOAuthToken(token: string): PickerBuilder
@@ -26,7 +22,6 @@ interface PickerApi {
   ViewId: { FOLDERS: unknown }
   Action: { PICKED: string; CANCEL: string }
 }
-// googleAuth.ts already declares window.google for GIS, so read both loosely.
 const globals = () => window as unknown as { gapi: { load(api: string, cb: () => void): void }; google: { picker: PickerApi } }
 
 let loading: Promise<PickerApi> | null = null
@@ -45,12 +40,10 @@ function loadPicker(): Promise<PickerApi> {
   return loading
 }
 
-// Resolves with the chosen folder, or null if the user cancelled.
 export async function pickFolder(accessToken: string): Promise<DriveFile | null> {
   if (!API_KEY) throw new Error('VITE_GOOGLE_API_KEY is not set')
   const picker = await loadPicker()
 
-  // Two tabs: My Drive, and Shared with me (where the other-owner folders are).
   const view = () => new picker.DocsView(picker.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true)
 
   return new Promise((resolve) => {

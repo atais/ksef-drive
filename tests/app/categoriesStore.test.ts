@@ -8,7 +8,6 @@ const NIP = '5260250274'
 
 let drive: FakeDrive
 let config: string
-// Fresh module instances per test: the stores are singletons.
 let categoriesStore: typeof import('../../src/app/categoriesStore.svelte').categoriesStore
 let session: typeof import('../../src/app/session.svelte').session
 let i18n: typeof import('../../src/app/i18n.svelte').i18n
@@ -45,7 +44,6 @@ describe('categories store: edits need a loaded list (F1)', () => {
     ])
   })
 
-  // The malformed file stands for a failed load. Before the fix the edit saved the defaults plus the new category over it.
   it('an edit after a failed load writes nothing, and the page shows why', async () => {
     drive.seed(CATEGORIES, '{nie json')
     await categoriesStore.load(TOKEN, config)
@@ -55,7 +53,6 @@ describe('categories store: edits need a loaded list (F1)', () => {
   })
 
   it('edits work again once a reload succeeds', async () => {
-    // Drive answers 500 to the categories lookup until the test lets it through.
     let broken = true
     const real = drive.fetch
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
@@ -83,8 +80,6 @@ describe('categories store: removing a category (F11)', () => {
     expect(categoriesStore.categories.map((category) => category.key)).not.toContain('_Koszty')
   })
 
-  // Before the fix: the folders were trashed first, then the DB load failed, leaving filed invoices pointing at
-  // nothing while the list still showed the category.
   it('trashes nothing when the invoice DB cannot be read, and keeps the category', async () => {
     drive.seed(`${CAT}/.K1.xml`, '<xml/>')
     drive.seed('ksef-drive/.config/invoices_db_2026.json', '{nie json')
@@ -99,7 +94,6 @@ describe('categories store: removing a category (F11)', () => {
 describe('categories store: removal report counts invoices (F6)', () => {
   const CAT = 'ksef-drive/2026/03.2026/_Koszty'
 
-  // One filed invoice = one XML and one PDF in the folder; both map to K1.
   it('reports one unfiled invoice, not two, for an invoice with an XML and a PDF in the folder', async () => {
     drive.seed(`${CAT}/.K1.xml`, '<xml/>')
     drive.seed(`${CAT}/K1.pdf`, '%PDF')
@@ -156,7 +150,6 @@ describe('categories store: keeps one sold and one bought category (A1)', () => 
     expect(categoriesStore.categories).toEqual(ONE_EACH.slice(0, 2))
   })
 
-  // Both calls read the same list. Without the busy check each passes the minimum, and both sold folders are trashed.
   it('lets only one of two removals of the last two sold categories run at once', async () => {
     const FILES: Record<string, string> = {
       Pierwsza: 'ksef-drive/2026/03.2026/Pierwsza/.K1.xml',

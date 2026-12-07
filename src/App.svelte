@@ -32,7 +32,6 @@
       {:else}
         <div class="p-4 sm:p-8 space-y-6">
           <ErrorBanner message={session.archiveError} />
-          <!-- On Settings the credentials form shows the KSeF error itself. -->
           {#if session.ksefError && navigation.activeView !== 'settings'}
             <div class="space-y-4">
               <h2 class="section-title">{i18n.t('app.ksefConnectFailed')}</h2>

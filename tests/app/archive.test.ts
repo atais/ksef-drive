@@ -28,10 +28,8 @@ afterEach(() => {
   expect(drive.unsupported).toEqual([])
 })
 
-// Drive paths as the fake lists them: sorted, folders with a trailing "/".
 const sorted = (paths: string[]) => [...paths].sort()
 
-// What ensureYearFolders must leave under a year: the year, 12 months, each with the given categories.
 function yearPaths(year: string, categories: string[]): string[] {
   const out = [`ksef-drive/${year}/`]
   for (let m = 1; m <= 12; m++) {
@@ -57,7 +55,6 @@ describe('ensureArchiveRoot', () => {
   })
 
   it('with two ksef-drive folders, picks the one whose .config holds more files', async () => {
-    // The stray copy is listed first (created first) and has one config file; the real archive has two.
     drive.seed('Shared/ksef-drive/.config/invoices_db_2026.json', '{}')
     drive.seed('ksef-drive/.config/categories.json', '[]')
     drive.seed('ksef-drive/.config/invoices_db_2026.json', '{}')
@@ -104,8 +101,6 @@ describe('ensureYearFolders', () => {
     beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }))
     afterEach(() => vi.useRealTimers())
 
-    // The year is the UTC year in every time zone: 23:30 UTC on 31 Dec is still 2026 in UTC
-    // (already 2027 east of UTC), 00:30 UTC on 1 Jan is 2027 (still 2026 west of UTC).
     it('stays on the old year just before UTC New Year', async () => {
       vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
       const root = drive.seed('ksef-drive')
@@ -273,9 +268,6 @@ describe('removeCategoryFolders', () => {
     expect(drive.paths()).toEqual(before)
   })
 
-  // M3, pinned current behaviour. Trashing runs in parallel (archive.ts:189-195), so one failed trash rejects
-  // the whole call: the other month's folder is already in the trash, and the caller gets no file names for it,
-  // so invoicesDb.unfile never runs for those invoices. Suspected bug S7.
   it('one trash failing: the other month is trashed anyway and the caller gets only the rejection (S7)', async () => {
     drive.seed('ksef-drive/2026/01.2026/_Koszty/a.xml', 'a')
     drive.seed('ksef-drive/2026/02.2026/_Koszty/b.xml', 'b')
@@ -333,9 +325,6 @@ describe('listMonthCategories', () => {
   })
 })
 
-// Two `_Koszty` folders in one month: a.xml in the first, b.xml in the second. Drive allows same-named
-// siblings; the app's ensureFolder would not make the second one, so it is created by hand here.
-// Two tabs can each create one (in-tab lock only, or two devices): ensureFolder never merges, so the reads must cover both.
 async function twoKosztyFolders(): Promise<{ root: string; month: string }> {
   const root = drive.seed('ksef-drive')
   const month = drive.seed('ksef-drive/2026/03.2026')
@@ -345,8 +334,6 @@ async function twoKosztyFolders(): Promise<{ root: string; month: string }> {
   return { root, month }
 }
 
-// The state the bug tests below start from. Also asserted by a plain test: it.fails passes on any throw,
-// so a broken setup inside it.fails would hide there.
 function expectTwoKosztyFolders(): void {
   expect(drive.entriesAt('ksef-drive/2026/03.2026/_Koszty')).toHaveLength(2)
   expect(drive.textAt('ksef-drive/2026/03.2026/_Koszty/a.xml')).toBe('a')
@@ -359,7 +346,6 @@ describe('two same-named category folders in one month', () => {
     expectTwoKosztyFolders()
   })
 
-  // S2: listMonthCategories used to keep only the last folder of each name.
   it('listMonthCategories lists the files of both folders (S2)', async () => {
     const { month } = await twoKosztyFolders()
     expectTwoKosztyFolders()
@@ -367,14 +353,12 @@ describe('two same-named category folders in one month', () => {
     expect(section.files.map((f) => f.name).sort()).toEqual(['a.xml', 'b.xml'])
   })
 
-  // S3: countCategoryFiles used to count only the first folder of each month.
   it('countCategoryFiles counts the files of both folders (S3)', async () => {
     const { root } = await twoKosztyFolders()
     expectTwoKosztyFolders()
     expect(await countCategoryFiles(TOKEN, root, '_Koszty')).toBe(2)
   })
 
-  // S4: removeCategoryFolders used to trash only the first folder of each month.
   it('removeCategoryFolders trashes both folders and reports both files (S4)', async () => {
     const { root } = await twoKosztyFolders()
     expectTwoKosztyFolders()
@@ -383,7 +367,6 @@ describe('two same-named category folders in one month', () => {
     expect(drive.paths()).toEqual(sorted(['ksef-drive/', 'ksef-drive/2026/', 'ksef-drive/2026/03.2026/']))
   })
 
-  // An extra (non-category) folder with two copies is one "other" section holding both files.
   it('an extra folder with two copies is one "other" section with the files of both', async () => {
     drive.seed('ksef-drive')
     const month = drive.seed('ksef-drive/2026/03.2026')
@@ -400,7 +383,6 @@ describe('two same-named category folders in one month', () => {
   })
 })
 
-// A second folder with the same name: drive.seed would reuse the first one.
 async function createFolder(parent: string, name: string): Promise<string> {
   const response = await drive.fetch('https://www.googleapis.com/drive/v3/files', {
     method: 'POST',
