@@ -172,11 +172,8 @@ export async function signXmlWithCertificate(xml: string, certificate: SigningCe
   await signedXml.Sign(algorithm, signingKey, xadesjs.Parse(xml), {
     x509: [pemCertToBase64Der(certificate.certPem)],
     signingCertificate: pemCertToBase64Der(certificate.certPem),
-    // uri: '' must be explicit — xmldsigjs.Reference.Uri defaults to
-    // `undefined` and is only serialized when explicitly assigned. Without it
-    // the enveloped reference is emitted without a URI attribute at all,
-    // which KSeF's backend parses as a null reference ("Element wskazywany
-    // przez referencję 'null' nie został odnaleziony" / KSeF exception 9105).
+    // xmldsigjs writes the URI attribute only when `uri` is set; without it KSeF answers 9105
+    // "Element wskazywany przez referencję 'null' nie został odnaleziony."
     references: [{ uri: '', hash: 'SHA-256', transforms: ['enveloped'] }],
   })
 

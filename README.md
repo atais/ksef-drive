@@ -74,14 +74,14 @@ Tests live in `tests/`, mirroring `src/` (`tests/app`, `tests/ksef`, `tests/gdri
 - Known gap: `queryFiles` (`src/gdrive/driveApi.ts`) asks for one page of up to 1000 entries and does not read `nextPageToken`. The one test for it is marked expected to fail.
 
 **Live TE check (`npm run test:ksef`)**
-- Runs with `--mode ksef`, which also loads `tests/support/setupKsefLive.ts` (registers the xadesjs Node engine). Offline runs do not load it.
+- Runs with `--mode ksef`, which also loads `tests/support/setupKsefLive.ts` (registers the xadesjs Node engine). Offline, only `tests/ksef/xadesSigning.test.ts` imports it, to sign with a generated seal (`tests/support/ksefSeal.ts`).
 - Each run generates an in-memory self-signed RSA-2048 seal with subject `VATPL-<NIP>` and a random NIP. Nothing is registered on TE beforehand. No secret is read or stored.
 - Runs the real `authenticateWithKsef` and `queryAllInvoicesMetadata`, with no mocks. A negative case checks that a NIP the seal does not hold fails auth with `Brak przypisanych uprawnień.`
 - Each run makes real TE calls: two `authenticateWithKsef` calls (one positive, one negative case) and one metadata query. Do not run it in a loop.
 
 **KSeF TE facts** (official docs: https://github.com/CIRFMF/ksef-docs, main branch, not pinned. The spec is `open-api.json` at https://github.com/CIRFMF/ksef-docs/blob/main/open-api.json. Guide paths below are relative to that repo.)
 - Base URL `https://api-test.ksef.mf.gov.pl/v2`. Self-signed certificates are accepted only on TE (`auth/testowe-certyfikaty-i-podpisy-xades.md`, `srodowiska.md`).
-- Seal: RSA of at least 2048 bits, RSA-SHA256, SHA-256 digest, enveloped XAdES (`auth/podpis-xades.md`). Subject `organizationIdentifier` is `VATPL-<NIP>` (`auth/podpis-xades.md`). A signature without `SigningCertificate` gets `400`, `exceptionCode` 9105 from TE; the app adds it in `signXmlWithCertificate` (`src/ksef/xadesSigning.ts`).
+- Seal: RSA of at least 2048 bits, RSA-SHA256, SHA-256 digest, enveloped XAdES (`auth/podpis-xades.md`). Subject `organizationIdentifier` is `VATPL-<NIP>` (`auth/podpis-xades.md`). TE answers `400`, `exceptionCode` 9105 "Nieprawidłowy podpis." to a signature without `SigningCertificate` (details: "The signature does not correspond to the expected format(s)!") and to an enveloped reference without `URI=""` (details: "Element wskazywany przez referencję 'null' nie został odnaleziony."). `tests/ksef/xadesSigning.test.ts` pins both in `signXmlWithCertificate`.
 - NIP: first digit 1-9, and digits 2 and 3 not both 0 (`Nip` pattern in `open-api.json`). TE rejects `4009341087`.
 - A subject needs an active permission in the context, or no token is issued: poll status 415, "Brak przypisanych uprawnień." (`uwierzytelnianie.md`, status table in `open-api.json`).
 - Metadata query: date range at most 100 days, in UTC (`InvoiceQueryDateRange` in `open-api.json`).
