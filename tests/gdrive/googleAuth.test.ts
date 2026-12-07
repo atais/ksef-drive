@@ -39,6 +39,8 @@ async function outcomeOf(login: Promise<string>): Promise<string> {
 }
 
 describe('requestGoogleAccessToken', () => {
+  // Before the fix: no error_callback was registered, so a closed popup never settled and the
+  // login spinner ran forever.
   it('rejects when the Google popup is closed, instead of never settling', async () => {
     const login = requestGoogleAccessToken('client-id', 'scope')
     await vi.waitFor(() => expect(config).toBeDefined())

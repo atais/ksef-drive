@@ -1,3 +1,12 @@
+// Every store runs user actions the same way: mark what's in flight, clear the
+// last error, run, report a failure as a message rather than a rejection, and
+// clear the flag whichever way it went. This is that, once.
+//
+// The key identifies *which* row is busy — a ksefNumber, a file id — so a
+// table can spin one button rather than all of them. Stores with only one
+// action at a time pass no key and read `busy`. Keys don't interfere: one
+// action finishing or failing never clears another key's busy flag, and a run
+// clears an error only when nothing else is in flight or the error is its own.
 import { errorMessage } from './errors'
 
 const SINGLE = '@single'
@@ -27,6 +36,7 @@ export class TaskState {
   }
 
   async run<T>(fallback: string, action: () => Promise<T>, key = SINGLE): Promise<T | undefined> {
+    // A new run clears the old error, unless another action is still in flight and the error may be its.
     if (this.inFlight.length === 0 || this.messageKey === key) this.message = null
     this.inFlight = [...this.inFlight, key]
     try {

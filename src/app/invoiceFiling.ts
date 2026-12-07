@@ -22,6 +22,8 @@ export function invoiceMonthKey(invoice: InvoiceMetadata): string {
   return monthKey(month, year)
 }
 
+// The XML is the machine copy, so it is dot-prefixed to stay out of the way;
+// the PDF is what the user sees.
 export function invoiceFilename(ksefNumber: string): string {
   return `.${ksefNumber}.xml`
 }
@@ -54,6 +56,7 @@ export async function fileInvoice(
 ): Promise<void> {
   const folderId = await resolveFilingFolder(accessToken, target)
   const xml = await downloadInvoiceXml(sessionToken, ksefNumber)
+  // PDF first: if rendering fails nothing is filed and the user can retry.
   const pdf = await renderInvoicePdf(xml, ksefNumber)
   await putTextFile(accessToken, folderId, invoiceFilename(ksefNumber), xml, 'application/xml')
   await putTextFile(accessToken, folderId, invoicePdfFilename(ksefNumber), pdf, 'application/pdf')

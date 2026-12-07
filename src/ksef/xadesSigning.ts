@@ -1,3 +1,13 @@
+// XAdES-BES enveloped signing with a PEM certificate + private key.
+//
+// Nothing here is KSeF-specific: it takes an XML document and a keypair and
+// returns the signed document. Everything runs client-side — the private key
+// never leaves the browser.
+//
+// Keys are turned into JWKs and imported straight into WebCrypto rather than
+// round-tripped through PKCS#8 DER, which avoids ASN.1 (re)encoding bugs that
+// made crypto.subtle reject some real-world certificates with an opaque
+// DataError.
 import * as forge from 'node-forge'
 import * as xadesjs from 'xadesjs'
 
@@ -59,6 +69,8 @@ function parseEcPrivateKeyOctet(octetBytes: string, curveOidFromOuter?: string):
     throw new Error('EC private key does not embed its public key point - unsupported')
   }
 
+  // BIT STRING content: first byte is the "unused bits" count, then
+  // 0x04 || X || Y (uncompressed point encoding).
   const pointBytes = publicKeyBits.slice(1)
   if (pointBytes.charCodeAt(0) !== 0x04) {
     throw new Error('Only uncompressed EC public key points are supported')
@@ -95,6 +107,9 @@ function rsaPrivateKeyToJwk(rsaPrivateKey: forge.pki.rsa.PrivateKey): SigningKey
   }
 }
 
+// Reads a (decrypted) PKCS#8 PrivateKeyInfo ASN.1 structure and builds signing
+// key material for whichever algorithm it actually contains — RSA or EC. KSeF
+// accepts XAdES signatures made with either, so we can't assume RSA.
 function privateKeyInfoToSigningMaterial(privateKeyInfo: forge.asn1.Asn1): SigningKeyMaterial {
   const seq = privateKeyInfo.value as forge.asn1.Asn1[]
   const algorithmIdSeq = seq[1].value as forge.asn1.Asn1[]
@@ -139,6 +154,8 @@ function decryptPrivateKeyToSigningMaterial(keyPem: string, password: string): S
   }
 
   if (keyPem.includes('EC PRIVATE KEY')) {
+    // Traditional SEC1 format is not password-encrypted the same way PKCS#8
+    // is; encrypted variants (Proc-Type/DEK-Info headers) aren't supported.
     if (keyPem.includes('Proc-Type')) {
       throw new Error('Encrypted traditional EC keys are not supported - convert with `openssl pkcs8 -topk8` first')
     }
@@ -167,6 +184,11 @@ export async function signXmlWithCertificate(xml: string, certificate: SigningCe
   await signedXml.Sign(algorithm, signingKey, xadesjs.Parse(xml), {
     x509: [pemCertToBase64Der(certificate.certPem)],
     signingCertificate: pemCertToBase64Der(certificate.certPem),
+    // uri: '' must be explicit — xmldsigjs.Reference.Uri defaults to
+    // `undefined` and is only serialized when explicitly assigned. Without it
+    // the enveloped reference is emitted without a URI attribute at all,
+    // which KSeF's backend parses as a null reference ("Element wskazywany
+    // przez referencję 'null' nie został odnaleziony" / exceptionCode 9105).
     references: [{ uri: '', hash: 'SHA-256', transforms: ['enveloped'] }],
   })
 

@@ -42,7 +42,7 @@ npm run preview   # preview production build
 Tests live in `tests/`, mirroring `src/` (`tests/app`, `tests/ksef`, `tests/gdrive`); `*.live.test.ts` is the live KSeF TE check, run only by `npm run test:ksef`. Shared test code (fake Drive `tests/support/fakeDrive.ts`, helpers, live setup) lives in `tests/support/`; `src/` never imports `tests/`.
 
 ## Code style
-No comments that explain what code does or why: put that in commit messages and PR descriptions. Allowed: `ponytail:` markers for a deliberate shortcut (ceiling and upgrade path) and tool directives.
+No comments that describe what code does or how it works. Comments on non-obvious constraints, gotchas, known limits, ponytail: markers and tool directives are fine.
 
 ## Environment
 See `.env.example` for required environment variables.

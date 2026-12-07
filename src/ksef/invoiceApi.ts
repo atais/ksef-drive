@@ -45,10 +45,14 @@ interface QueryInvoicesMetadataResponse {
   invoices: InvoiceMetadata[]
 }
 
+// An invoice can list us in any of these roles, and KSeF only returns one
+// role per query, so a complete picture means querying all four.
 const ALL_SUBJECT_TYPES: InvoiceQuerySubjectType[] = ['Subject1', 'Subject2', 'Subject3', 'SubjectAuthorized']
 
-const PAGE_SIZE = 250
+const PAGE_SIZE = 250 // spec max (open-api.json:6220)
 
+// Lists invoice metadata matching the given filters. KSeF limits the date
+// range to 100 days (UTC).
 function queryInvoicesMetadata(
   sessionToken: string,
   filters: InvoiceQueryFilters,
@@ -74,17 +78,21 @@ async function queryAllPagesForSubject(
 
   for (;;) {
     const page = await queryInvoicesMetadata(sessionToken, { subjectType, dateRange }, pageOffset, PAGE_SIZE)
+    // KSeF stops at 10 000 records per filter set (open-api.json:6191). Re-windowing is out of scope,
+    // so a truncated range fails loudly instead of syncing an incomplete list.
     if (page.isTruncated) {
       throw new Error('The date range hit the KSeF 10 000 record limit; narrow it and sync again.')
     }
     invoices.push(...page.invoices)
     if (!page.hasMore || page.invoices.length === 0) break
-    pageOffset += 1
+    pageOffset += 1 // pageOffset is a page index, not a row offset (open-api.json:6210)
   }
 
   return invoices
 }
 
+// Queries invoice metadata across every subject role, fully paginated, and
+// merges by ksefNumber — the same invoice shows up under several roles.
 export async function queryAllInvoicesMetadata(
   sessionToken: string,
   dateRange: InvoiceQueryDateRange

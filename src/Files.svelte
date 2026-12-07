@@ -20,6 +20,8 @@
 
   $effect(() => {
     const folderId = navigation.selectedFolderId
+    // Read the category list so editing categories in Settings re-lists the
+    // month: the sections are one per category.
     void categoriesStore.categories
     if (!folderId) return
     return filesStore.load(folderId)

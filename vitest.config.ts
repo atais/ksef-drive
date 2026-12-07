@@ -11,7 +11,7 @@ export default defineConfig(({ mode }) => {
     defineConfig({
       test: {
         environment: 'node',
-        pool: 'forks',
+        pool: 'forks', // TZ stubs (vi.stubEnv('TZ')) only apply in forks; threads ignore runtime TZ changes
         include: [live ? LIVE : OFFLINE],
         exclude: [...configDefaults.exclude, ...(live ? [] : [LIVE])],
         setupFiles: live ? ['tests/support/setupKsefLive.ts'] : [],

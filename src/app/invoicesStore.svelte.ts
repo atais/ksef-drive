@@ -54,14 +54,19 @@ export class InvoicesStore {
   dateType = $state<InvoiceQueryDateType>('Invoicing')
   from = $state(isoMonthsAgo(3))
   to = $state('')
+  // Latest "to" the picker may offer: the 100-day limit from "from".
   readonly maxTo = $derived(maxToDate(this.from))
   statusFilter = $state<StatusFilter>('pending')
 
   syncing = $state(false)
+  // Category a pending invoice will file into once accepted. Kept in memory
+  // only: an entry's own `category` stays empty until its XML is on Drive, so
+  // the DB never names a folder nothing was filed into.
   private drafts = $state<Record<string, string>>({})
   private task = new TaskState()
 
   readonly loadingDb = $derived(invoicesDb.loading)
+  // Sync needs the DB it merges into; false while loading and after a failed load.
   readonly dbLoaded = $derived(invoicesDb.loaded)
   readonly error = $derived(this.task.error)
 
@@ -81,6 +86,9 @@ export class InvoicesStore {
 
   private toRow(entry: InvoiceDbEntry): InvoiceRow {
     const invoice = entry.metadata
+    // Which side of the invoice we're on is derived on every read rather than
+    // stored: it's a comparison against our own NIP, and that NIP can be fixed
+    // or changed long after the invoice was synced.
     const role = invoiceRole(invoice, session.ksefCredentials?.nip ?? '')
     return {
       invoice,
@@ -96,6 +104,9 @@ export class InvoicesStore {
     }
   }
 
+  // The category to display and to file into: the folder an accepted invoice
+  // sits in, or a pending one's pick. Either can name a category the user has
+  // since deleted, hence the fallback to the first of the right kind.
   private categoryFor(entry: InvoiceDbEntry, role: InvoiceRole): string {
     const preferred = entry.category ?? this.drafts[entry.metadata.ksefNumber]
     return resolveCategory(categoriesStore.categories, kindForRole(role), preferred) ?? preferred ?? ''
@@ -106,6 +117,8 @@ export class InvoicesStore {
     this.drafts = { ...this.drafts, [ksefNumber]: category }
   }
 
+  // Every Drive write needs a folder name, and only a filed invoice carries
+  // one, so an unfiled entry has to be given the category explicitly.
   private filingTarget(
     entry: InvoiceDbEntry,
     rootFolderId: string,
@@ -116,6 +129,9 @@ export class InvoicesStore {
     return { rootFolderId, monthKey, category: folder }
   }
 
+  // KSeF allows a 100-day range from "from". Cap "to" only when it runs past
+  // that (an empty "to" counts as today), so a shorter range is never widened.
+  // A cleared "from" has no range, so there is nothing to cap (maxToDate: '').
   setFrom(value: string) {
     this.from = value
     const cap = maxToDate(value)
@@ -126,6 +142,9 @@ export class InvoicesStore {
     return this.task.run(i18n.t('invoices.failedLoadDb'), () => invoicesDb.load())
   }
 
+  // Extends the local DB with invoices from KSeF for the selected date range,
+  // across every subject role. Never removes DB entries — the displayed list
+  // always reflects DB state, and existing filing decisions are preserved.
   async sync() {
     this.syncing = true
     await this.task.run(i18n.t('invoices.failedSync'), async () => {
@@ -193,6 +212,8 @@ export class InvoicesStore {
         invoicesDb.requireLoaded()
         const { accessToken, rootFolderId } = session.requireDrive()
         await unfileInvoice(accessToken, ksefNumber, this.filingTarget(entry, rootFolderId))
+        // The folder it came out of becomes the pending pick, so the picker
+        // doesn't jump elsewhere the moment the XML is gone.
         this.draftCategory(ksefNumber, entry.category)
         await invoicesDb.unfileOne(entry)
       },
@@ -200,6 +221,8 @@ export class InvoicesStore {
     )
   }
 
+  // Ignoring an accepted invoice also removes its filed XML, so ignored
+  // invoices never stay on Drive — which makes it destructive, so it asks.
   async ignore(entry: InvoiceDbEntry) {
     const ksefNumber = entry.metadata.ksefNumber
     if (entry.accepted) {
@@ -235,6 +258,8 @@ export class InvoicesStore {
     )
   }
 
+  // Changing where an accepted invoice is filed moves its XML on Drive too,
+  // or the old copy is orphaned in the folder it came from.
   private async refile(entry: InvoiceDbEntry, change: { monthKey?: string; category?: string }) {
     const monthKey = change.monthKey ?? entry.monthKey
     const category = change.category ?? entry.category
@@ -263,6 +288,8 @@ export class InvoicesStore {
     return this.refile(entry, { monthKey })
   }
 
+  // A pending invoice records no category, so its pick is only remembered —
+  // accepting is what writes it. An accepted one moves on Drive instead.
   async setCategory(entry: InvoiceDbEntry, category: string) {
     if (!entry.accepted) {
       this.draftCategory(entry.metadata.ksefNumber, category)

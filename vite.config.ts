@@ -13,6 +13,8 @@ function latestTag(): string {
   }
 }
 
+// The footer shows the latest git tag (a GitHub release creates it), nothing is
+// stored in package.json. 'dev' when there are no tags (e.g. a shallow clone).
 const version = latestTag()
 
 export default defineConfig({
@@ -27,6 +29,8 @@ export default defineConfig({
     },
     proxy: {
       '/api/ksef': {
+        // KSEF_ENV=test npm run dev: proxy to the KSeF test environment. Node-only
+        // env, not VITE_*, so it never reaches the browser bundle.
         target: process.env.KSEF_ENV === 'test' ? 'https://api-test.ksef.mf.gov.pl/v2' : 'https://api.ksef.mf.gov.pl/v2',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/ksef/, ''),

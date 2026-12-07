@@ -5,10 +5,13 @@ const FOLDER_MIME = 'application/vnd.google-apps.folder'
 export interface DriveFile {
   id: string
   name: string
+  // Only present for queries that ask for it (see findFilesNamed, findFolders).
   parents?: string[]
   createdTime?: string
 }
 
+// A request that hits its limit fails instead of holding the caller (and every write queued behind it)
+// forever. Listings and JSON calls get 60 s; uploads of user files and PDFs (any size) get 10 min.
 const DRIVE_TIMEOUT_MS = 60_000
 const DRIVE_UPLOAD_TIMEOUT_MS = 10 * 60_000
 
@@ -39,6 +42,9 @@ async function driveFetch(
   return response
 }
 
+// Drive's query language delimits string literals with single quotes and
+// escapes them with a backslash. Names come from user data (and from KSeF
+// numbers), so they can't be interpolated raw.
 function quote(value: string): string {
   return `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
 }
@@ -83,6 +89,9 @@ export function findFilesNamed(accessToken: string, name: string, parentId?: str
   return queryFiles(accessToken, clauses, 'id,name,parents')
 }
 
+// Every file (not folder) with this name in one folder. Drive keeps same-named
+// siblings, so there can be more than one. Folders are skipped: the write and
+// delete paths act on all matches, and trashing a folder takes its contents.
 function findFiles(accessToken: string, folderId: string, filename: string): Promise<DriveFile[]> {
   return queryFiles(accessToken, [named(filename), inParent(folderId), isNotFolder, NOT_TRASHED])
 }
@@ -106,6 +115,9 @@ async function createFolder(accessToken: string, name: string, parentId?: string
   return { id: data.id, name: data.name }
 }
 
+// Moves to Drive's trash rather than deleting for good (the API's DELETE skips
+// the trash), so a mistaken removal can be restored for ~30 days. A trashed
+// folder takes its contents with it.
 export async function deleteFile(accessToken: string, fileId: string): Promise<void> {
   await driveFetch(accessToken, `${DRIVE_API}/files/${fileId}`, {
     method: 'PATCH',
@@ -129,12 +141,21 @@ export async function downloadFileBlob(accessToken: string, fileId: string): Pro
   return response.blob()
 }
 
+// In-flight lock keyed by parent+name so concurrent callers in this tab await the same
+// lookup/create. Tabs of one browser also take a Web Lock on that key (withCrossTabLock).
 const ensureFolderLocks = new Map<string, Promise<DriveFile>>()
 
+// Runs `work` holding the Web Lock `key`, which every tab of this browser profile shares. Without
+// navigator.locks (old browsers, tests) it just runs `work`, so only the in-tab lock above applies.
 function withCrossTabLock<T>(key: string, work: () => Promise<T>): Promise<T> {
   return typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request(key, work) : work()
 }
 
+// Returns the oldest same-named folder under `parentId`, or creates one and returns that created folder.
+// Never trashes or moves anything. Prevented: two tabs of one browser creating the same folder at the same
+// time (lookup and create run under one Web Lock). Not prevented: two devices at the same moment, a browser
+// without Web Locks, or a Drive listing that lags a create (inferred, not checked live). Such duplicates stay
+// until someone removes them; reads (archive.ts) cover every same-named copy.
 export async function ensureFolder(accessToken: string, name: string, parentId?: string): Promise<DriveFile> {
   const key = `${parentId ?? 'root'}:${name}`
   const inFlight = ensureFolderLocks.get(key)
@@ -154,10 +175,14 @@ export async function ensureFolder(accessToken: string, name: string, parentId?:
   }
 }
 
+// Oldest first; id breaks a tie, so every caller that sees the same copies returns the same one.
 function oldestFirst(a: DriveFile, b: DriveFile): number {
   return (a.createdTime ?? '').localeCompare(b.createdTime ?? '') || a.id.localeCompare(b.id)
 }
 
+// Writes a file (text or binary) into a folder, replacing any existing file of
+// the same name. Drive happily keeps same-named siblings, so an explicit lookup is the
+// only way to get overwrite semantics.
 export async function putTextFile(
   accessToken: string,
   folderId: string,
@@ -168,6 +193,8 @@ export async function putTextFile(
   const existing = await findFiles(accessToken, folderId, filename)
 
   if (existing.length) {
+    // Every copy gets the bytes, so a legacy duplicate never serves stale ones.
+    // Nothing is trashed here: two concurrent writes cannot remove each other's copy.
     await Promise.all(
       existing.map((copy) =>
         driveFetch(accessToken, `${UPLOAD_API}/files/${copy.id}?uploadType=media`, {
@@ -197,6 +224,7 @@ export async function putTextFile(
 }
 
 export async function uploadFile(accessToken: string, folderId: string, file: File): Promise<DriveFile> {
+  // Drive wants multipart/related, which FormData can't produce.
   const boundary = '-------314159265358979323846'
   const body = new Blob([
     `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,
@@ -214,6 +242,9 @@ export async function uploadFile(accessToken: string, folderId: string, file: Fi
   return response.json()
 }
 
+// Human-readable path of a folder, e.g. "My Drive / Work / ksef-drive", full depth. A request error
+// throws to the caller. "…" marks a folder whose parents Drive does not return (a shared folder the
+// user cannot see above), unless it is My Drive. A folder already seen ends the walk (cycle guard).
 export async function folderPath(accessToken: string, folderId: string): Promise<string> {
   const names: string[] = []
   const visited = new Set<string>()
@@ -224,6 +255,8 @@ export async function folderPath(accessToken: string, folderId: string): Promise
     const data: { name: string; parents?: string[] } = await response.json()
     names.unshift(data.name)
     id = data.parents?.[0]
+    // Without metadata access a missing parent means the rest of the path is
+    // hidden from us; only My Drive itself is really the top.
     if (!id && data.name !== 'My Drive') names.unshift('…')
   }
   return names.join(' / ')
@@ -243,11 +276,16 @@ export async function moveFileByName(
   if (fromFolderId === toFolderId) return
   const existing = await findFile(accessToken, fromFolderId, filename)
   if (!existing) return
+  // Listed before the move, so only copies already there are trashed: a copy a
+  // concurrent move lands in the meantime is kept. The last copy to land is
+  // never trashed, so at least one survives any interleaving.
   const copiesBefore = await findFiles(accessToken, toFolderId, filename)
   await moveFile(accessToken, existing.id, fromFolderId, toFolderId)
   await Promise.all(copiesBefore.filter((copy) => copy.id !== existing.id).map((copy) => deleteFile(accessToken, copy.id)))
 }
 
+// Returns null when the file doesn't exist. Network and parse failures throw,
+// so callers can tell "nothing saved yet" apart from "couldn't reach Drive".
 export async function readJsonFile<T>(accessToken: string, folderId: string, filename: string): Promise<T | null> {
   const file = await findFile(accessToken, folderId, filename)
   return file ? readJsonById<T>(accessToken, file.id) : null

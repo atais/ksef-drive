@@ -46,11 +46,14 @@ export class FilesStore {
 
   readonly error = $derived(this.task.error)
 
+  // Every category with a folder in the month, empty ones included: they're
+  // still valid upload targets.
   readonly categories: Category[] = $derived(this.folders.map((section) => section.category))
 
   readonly rows: FileRow[] = $derived(
     this.folders.flatMap((section) => {
       const ids = new Map(section.files.map((f) => [f.name, f.id]))
+      // Dot-files are the app's own copies (the invoice XML), not rows.
       return section.files
         .filter((file) => !file.name.startsWith('.'))
         .map((file) => ({
@@ -113,6 +116,8 @@ export class FilesStore {
       i18n.t('files.failedRemoveFile'),
       async () => {
         const { accessToken } = session.requireDrive()
+        // The DB is loaded before anything is deleted: whether the file is filed is only known from it.
+        // If it can't load, the file stays.
         await invoicesDb.ensureLoaded()
         const filed = invoicesDb.entryForFilename(file.name)
         await deleteFile(accessToken, file.id)

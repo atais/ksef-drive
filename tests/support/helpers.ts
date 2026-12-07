@@ -3,6 +3,8 @@ import type { InvoiceDbEntry } from '../../src/app/invoicesDb'
 import type { InvoiceMetadata } from '../../src/ksef/invoiceApi'
 import type { FakeDrive } from './fakeDrive'
 
+// i18n.svelte.ts and session.svelte.ts read localStorage when they load, and
+// Node has none. Only the language key is read here; the rest is absent.
 export const englishStorage = {
   getItem: (key: string) => (key === 'ksef-drive-lang' ? 'en' : null),
   setItem: () => {},
@@ -38,6 +40,7 @@ export function failNext(drive: FakeDrive, match: (method: string, url: URL) => 
   })
 }
 
+// Promise.all rejects on the first failure while the other requests are still in flight. Let them finish.
 export const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
 export function fakeWebLocks() {

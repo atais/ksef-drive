@@ -43,6 +43,8 @@ interface AuthStatusResponse {
 const STATUS_IN_PROGRESS = 100
 const STATUS_SUCCESS = 200
 
+// The auth operation ended without success. `code` is KSeF's status code
+// (415 no permissions, 450 bad token, 460 bad certificate, ...).
 export class KsefAuthError extends Error {
   readonly code: number
 

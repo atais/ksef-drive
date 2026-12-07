@@ -57,6 +57,8 @@ function holdFirstUpload(fail = false): () => void {
 }
 
 describe('logout (F9)', () => {
+  // The reload is what keeps account A out of account B: a fresh page holds
+  // no store state and no in-flight promise from the account that left.
   it('clears the stored session, then reloads the page', async () => {
     const calls: string[] = []
     vi.stubGlobal('sessionStorage', {
@@ -70,6 +72,7 @@ describe('logout (F9)', () => {
     expect(calls).toEqual(['removeItem:gdrive_session', 'reload'])
   })
 
+  // Before the fix: logout reloaded at once, aborting the held upload, so A never reached Drive.
   it('reloads only after a held invoice DB write has settled', async () => {
     drive.seed(YEAR_2026, '{}')
     await invoicesDb.load()
@@ -85,6 +88,7 @@ describe('logout (F9)', () => {
     expect(Object.keys(JSON.parse(drive.textAt(YEAR_2026)))).toEqual(['A'])
   })
 
+  // A failed write is still settled, so it must not keep the user from logging out.
   it('a failed held write does not block logout', async () => {
     drive.seed(YEAR_2026, '{}')
     await invoicesDb.load()
@@ -126,6 +130,8 @@ describe('KSeF auth failure (F2, F3)', () => {
     drive.seed(CREDENTIALS_FILE, '{}')
   })
 
+  // Only KSeF's certificate verdict (460) discards. A 401 is the short-lived operation token
+  // failing, not the stored credentials, so it keeps them.
   it.each([
     ['a certificate error (status 460)', { poll: ok({ status: { code: 460, description: 'Certyfikat odwołany' } }) }, true],
     ['a 401 on the challenge', { challenge: new Response('unauthorized', { status: 401 }) }, false],
@@ -141,6 +147,7 @@ describe('KSeF auth failure (F2, F3)', () => {
     expect(drive.paths().includes(CREDENTIALS_FILE)).toBe(!discarded)
   })
 
+  // Before the fix: no error was recorded, so the connecting view and the form had nothing to show.
   it('records a kept KSeF failure in ksefError and lets saveKsefCredentials resolve', async () => {
     stubNetwork({ challenge: new Response('{"serviceCode":"A401B"}', { status: 503 }) })
 
@@ -150,6 +157,8 @@ describe('KSeF auth failure (F2, F3)', () => {
     expect(session.ksefCredentials).toEqual(CREDENTIALS)
   })
 
+  // Before the fix: saveKsefCredentials resolved although the credentials were just deleted,
+  // so the form navigated on as if they had been saved.
   it('records a discarded KSeF failure in ksefError and makes saveKsefCredentials reject', async () => {
     stubNetwork({ poll: ok({ status: { code: 460, description: 'Certyfikat odwołany' } }) })
 
@@ -172,6 +181,10 @@ describe('KSeF auth failure (F2, F3)', () => {
   })
 })
 
+// Two KSeF auth calls overlap: the first (saved before) is held at its challenge until
+// release(); the second runs straight through. Each call answers under its own number
+// (challenge c1/c2, reference ref-1/ref-2, operation token op-1/op-2), so the test can
+// tell which call a request belongs to. The first call's poll answers `olderOutcome`.
 function overlappingAuth(olderOutcome: 'rejected' | 'accepted'): () => void {
   const real = drive.fetch
   let challenges = 0
@@ -209,6 +222,8 @@ describe('overlapping KSeF auth calls (F3)', () => {
     drive.seed(CREDENTIALS_FILE, JSON.stringify(CREDENTIALS))
   })
 
+  // Before the fix: the older call's answer landed last. A 460 deleted the newer credentials
+  // from Drive and state; an accepted answer replaced the newer session token and cleared nothing.
   it.each(['rejected', 'accepted'] as const)(
     'an older auth call answered %s after newer credentials were saved leaves those credentials in place',
     async (olderOutcome) => {
@@ -233,6 +248,7 @@ describe('stored session (F10)', () => {
     session.user = GOOGLE_USER
   })
 
+  // Before the fix: persist() wrote the KSeF key, certificate, password and the Google token to localStorage.
   it('writes the session to sessionStorage without the KSeF credentials, never to localStorage', async () => {
     const localWrites: string[] = []
     vi.stubGlobal('localStorage', { ...englishStorage, setItem: (key: string) => void localWrites.push(key) })
@@ -246,6 +262,7 @@ describe('stored session (F10)', () => {
     expect(stored).not.toMatch(/PEM-MARK|PW-MARK/)
   })
 
+  // Before the fix: restore() read only localStorage, so this copy was the stored session.
   it('removes a stored session an earlier version left in localStorage', async () => {
     const removed: string[] = []
     const legacy = JSON.stringify({ accessToken: TOKEN, user: GOOGLE_USER, configFolderId: session.configFolderId, ksefCredentials: CREDENTIALS })
@@ -261,6 +278,7 @@ describe('stored session (F10)', () => {
     expect(removed).toContain('gdrive_session')
   })
 
+  // Before the fix: restore() found nothing in sessionStorage and never reached Drive.
   it('restores from sessionStorage, reading the KSeF credentials from Drive', async () => {
     drive.seed(CREDENTIALS_FILE, JSON.stringify(CREDENTIALS))
     sessionStorage.setItem('gdrive_session', JSON.stringify({ accessToken: TOKEN, user: GOOGLE_USER, configFolderId: session.configFolderId }))

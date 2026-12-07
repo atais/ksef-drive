@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFakeDrive, type FakeDrive } from '../support/fakeDrive'
 
+// i18n.svelte.ts reads localStorage when it loads, and Node has none. Stub it
+// to the English dictionary before the import below is evaluated.
 vi.hoisted(() => vi.stubGlobal('localStorage', { getItem: () => 'en', setItem: () => {} }))
 
 import { defaultCategories, loadCategories, saveCategories, type Category } from '../../src/app/categories'
@@ -45,11 +47,15 @@ describe('loadCategories', () => {
     expect(await loadCategories(TOKEN, config)).toEqual([{ key: 'Ok', kind: 'sold' }])
   })
 
+  // Pinned, Suspected bug S6: a bad file rejects the load (categories.ts:101-102), no fallback to the defaults.
   it('rejects with a SyntaxError when the file is not JSON (S6: categories.ts:104-106)', async () => {
     drive.seed(FILE, '{nie json')
     await expect(loadCategories(TOKEN, config)).rejects.toThrow(SyntaxError)
   })
 
+  // Suspected bug S1: a list the user saved as empty comes back as the five defaults
+  // (categories.ts:97 returns null for an empty array; :102 falls back to defaultCategories()).
+  // The setup is asserted first; 'writes an empty list as an empty JSON array' below pins it too.
   it.fails('an empty list the user saved survives a reload (S1: categories.ts:101, :106)', async () => {
     await saveCategories(TOKEN, config, [])
     expect(JSON.parse(drive.textAt(FILE))).toEqual([])
