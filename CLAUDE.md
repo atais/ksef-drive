@@ -32,7 +32,7 @@ instantiated by the component that owns it.
 npm run dev       # start dev server (Vite)
 npm run build     # production build
 npm run lint      # ESLint
-npm run check     # svelte-check (.svelte files)
+npm run check     # svelte-check over src/ (tsconfig.app.json)
 npm test          # offline Vitest suite
 npm run test:ksef # live KSeF test-environment check (needs network)
 npm run preview   # preview production build

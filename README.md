@@ -35,7 +35,7 @@ Svelte app integrating [KSeF](https://www.podatki.gov.pl/ksef/) (Polish e-invoic
    ```bash
    npm run dev
    ```
-   Opens at http://localhost:5173/ksef-drive/
+   Serves at http://localhost:5173/ksef-drive/ (the browser is not opened automatically)
 
 4. **Develop against the KSeF test environment** (optional)
    ```bash
@@ -57,7 +57,7 @@ npm run lint        # Run ESLint
 | --- | --- | --- |
 | `npm test` | Offline suite: `tests/**/*.test.ts`, except `*.live.test.ts` | no |
 | `npm run test:ksef` | Live KSeF test-environment check: `tests/ksef/ksefTe.live.test.ts` | yes |
-| `npm run check` | `svelte-check` over the `.svelte` files (`tsconfig.app.json`) | no |
+| `npm run check` | `svelte-check` over `src/` (`tsconfig.app.json`): `.svelte` and `.ts` files | no |
 | `npm run lint` | ESLint | no |
 
 Tests live in `tests/`, mirroring `src/` (`tests/app`, `tests/ksef`, `tests/gdrive`). Shared test code (fake Drive, helpers, live setup) is in `tests/support/`. Nothing under `src/` imports `tests/`. `npm run build` type-checks tests through `tsconfig.test.json`.
@@ -77,13 +77,13 @@ Tests live in `tests/`, mirroring `src/` (`tests/app`, `tests/ksef`, `tests/gdri
 - Runs with `--mode ksef`, which also loads `tests/support/setupKsefLive.ts` (registers the xadesjs Node engine). Offline runs do not load it.
 - Each run generates an in-memory self-signed RSA-2048 seal with subject `VATPL-<NIP>` and a random NIP. Nothing is registered on TE beforehand. No secret is read or stored.
 - Runs the real `authenticateWithKsef` and `queryAllInvoicesMetadata`, with no mocks. A negative case checks that a NIP the seal does not hold fails auth with `Brak przypisanych uprawnień.`
-- Each run makes real TE calls (about two auth attempts and one metadata query). Do not run it in a loop.
+- Each run makes real TE calls: two `authenticateWithKsef` calls (one positive, one negative case) and one metadata query. Do not run it in a loop.
 
-**KSeF TE facts** (official docs: https://github.com/CIRFMF/ksef-docs; `open-api.json` is the spec)
+**KSeF TE facts** (official docs: https://github.com/CIRFMF/ksef-docs, main branch, not pinned. The spec is `open-api.json` at https://github.com/CIRFMF/ksef-docs/blob/main/open-api.json. Guide paths below are relative to that repo.)
 - Base URL `https://api-test.ksef.mf.gov.pl/v2`. Self-signed certificates are accepted only on TE (`auth/testowe-certyfikaty-i-podpisy-xades.md`, `srodowiska.md`).
 - Seal: RSA of at least 2048 bits, RSA-SHA256, SHA-256 digest, enveloped XAdES (`auth/podpis-xades.md`). Subject `organizationIdentifier` is `VATPL-<NIP>` (`auth/podpis-xades.md`). A signature without `SigningCertificate` gets `400`, `exceptionCode` 9105 from TE; the app adds it in `signXmlWithCertificate` (`src/ksef/xadesSigning.ts`).
 - NIP: first digit 1-9, and digits 2 and 3 not both 0 (`Nip` pattern in `open-api.json`). TE rejects `4009341087`.
-- A subject needs an active permission in the context, or no token is issued: poll status 415, "Brak przypisanych uprawnień." (`auth/uwierzytelnianie.md`, status table in `open-api.json`).
+- A subject needs an active permission in the context, or no token is issued: poll status 415, "Brak przypisanych uprawnień." (`uwierzytelnianie.md`, status table in `open-api.json`).
 - Metadata query: date range at most 100 days, in UTC (`InvoiceQueryDateRange` in `open-api.json`).
 - Rate limits count per context NIP and IP; `429` carries `Retry-After` (`limity/limity-api.md`). The spec lists metadata limits of 8/s, 16/min and 20/h. The real TE values are not verified.
 - TE has a maintenance window, 16:00–18:00 (`srodowiska.md`). `ksef-te` can fail in that window.
@@ -148,8 +148,9 @@ Components read state from `app/` singletons (`session`, `navigation`, `categori
 ## Known Limitations
 
 - Single-page app, no routing library (sidebar navigation)
-- Client-side OAuth only (no backend service)
+- Client-side OAuth only. The Cloudflare Worker in `worker/` is a CORS proxy for the KSeF API in production builds, not a backend.
 - KSeF requires Polish tax ID + credentials
 - Drive folder listings return at most 1000 entries: `queryFiles` (`src/gdrive/driveApi.ts`) reads one page and does not follow `nextPageToken`. The expected-to-fail test in `driveApi.test.ts` records it.
-- When Drive already holds two same-named `.config`, year or month folders, the app uses the oldest one.
+- When Drive already holds two same-named `.config`, year or month folders, writes go to the oldest one (`ensureFolder`) and reads cover every copy. With two `ksef-drive` roots, the one whose `.config` holds more files is used; the oldest wins a tie (`ensureArchiveRoot`).
 - Two tabs or devices saving the invoice DB at the same time: each save rewrites whole year files from its own copy without re-reading Drive, so the later save overwrites the other's changes (accepted, ignored, category) for that year.
+- An invoice filed on the Invoices page while its category is being removed can be trashed with the folder while its entry stays accepted. Filing and category removal share no lock.
