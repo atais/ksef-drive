@@ -51,7 +51,6 @@ const ALL_SUBJECT_TYPES: InvoiceQuerySubjectType[] = ['Subject1', 'Subject2', 'S
 
 const PAGE_SIZE = 250 // KSeF max page size
 
-// KSeF limits the date range to 100 days (UTC).
 function queryInvoicesMetadata(
   sessionToken: string,
   filters: InvoiceQueryFilters,
@@ -77,8 +76,7 @@ async function queryAllPagesForSubject(
 
   for (;;) {
     const page = await queryInvoicesMetadata(sessionToken, { subjectType, dateRange }, pageOffset, PAGE_SIZE)
-    // KSeF stops at 10 000 records per filter set. Re-windowing is out of scope,
-    // so a truncated range fails loudly instead of syncing an incomplete list.
+    // KSeF stops at 10 000 records per filter set. Re-windowing is out of scope.
     if (page.isTruncated) {
       throw new Error('The date range hit the KSeF 10 000 record limit; narrow it and sync again.')
     }
@@ -90,7 +88,6 @@ async function queryAllPagesForSubject(
   return invoices
 }
 
-// The same invoice shows up under several roles, so merge by ksefNumber.
 export async function queryAllInvoicesMetadata(
   sessionToken: string,
   dateRange: InvoiceQueryDateRange

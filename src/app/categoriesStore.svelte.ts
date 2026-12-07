@@ -33,8 +33,7 @@ export interface RemovalReport {
 export class CategoriesStore {
   categories = $state<Category[]>(defaultCategories())
   loading = $state(true)
-  // True only while the last load succeeded. Until it does, the list on screen
-  // is the defaults, and saving those would overwrite the real file.
+  // Before a successful load the list is the defaults; saving those would overwrite the real file.
   loaded = $state(false)
   lastRemoval = $state<RemovalReport | null>(null)
 
@@ -77,7 +76,6 @@ export class CategoriesStore {
     })
   }
 
-  // null means "couldn't tell", not "none".
   async countFiles(key: string): Promise<number | null> {
     const count = await this.task.run(i18n.t('categoriesStore.failedCount'), () => {
       const { accessToken, rootFolderId } = session.requireDrive()
@@ -86,8 +84,6 @@ export class CategoriesStore {
     return count ?? null
   }
 
-  // The removal banner describes one action; it shouldn't survive a page
-  // change and reappear as if it just happened.
   dismissRemoval() {
     this.lastRemoval = null
   }
@@ -106,9 +102,6 @@ export class CategoriesStore {
     )
   }
 
-  // Display order is the persisted order: Files page lists sections in the
-  // same order categories come back in, so moving a category here moves its
-  // section there too.
   async move(key: string, direction: 'up' | 'down') {
     const index = this.categories.findIndex((category) => category.key === key)
     if (index === -1) return
@@ -124,8 +117,7 @@ export class CategoriesStore {
 
   async remove(key: string) {
     this.lastRemoval = null
-    // Refused while another change is in flight: two removals at once would both
-    // pass the minimum check against the same list.
+    // Two removals at once would both pass the minimum check against the same list.
     const problem = this.task.busy ? i18n.t('categoriesStore.busy') : this.removalProblemFor(key)
     if (problem) {
       this.task.error = problem
@@ -134,8 +126,6 @@ export class CategoriesStore {
     const next = this.categories.filter((category) => category.key !== key)
 
     await this.mutate(next, async () => {
-      // Checked before the delete: failing afterwards would leave filed
-      // invoices pointing at folders that no longer exist.
       session.requireNip()
       const { accessToken, rootFolderId } = session.requireDrive()
       // The DB is read before anything is trashed: if it can't be, the filed

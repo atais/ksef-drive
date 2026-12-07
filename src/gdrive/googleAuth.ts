@@ -62,9 +62,6 @@ export interface GoogleUser {
   name: string
 }
 
-// Only a definitive rejection means a stored token is dead. A network blip
-// throws without a status and must not sign the user out — they'd have to
-// re-consent.
 export function isRejectedToken(error: unknown): boolean {
   const status = (error as { status?: number })?.status
   return status === 401 || status === 403

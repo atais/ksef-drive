@@ -3,8 +3,7 @@ import type { InvoiceDbEntry } from '../../src/app/invoicesDb'
 import type { InvoiceMetadata } from '../../src/ksef/invoiceApi'
 import type { FakeDrive } from './fakeDrive'
 
-// i18n.svelte.ts and session.svelte.ts read localStorage when they load, and
-// Node has none. Only the language key is read here; the rest is absent.
+// i18n.svelte.ts and session.svelte.ts read localStorage when they load, and Node has none.
 export const englishStorage = {
   getItem: (key: string) => (key === 'ksef-drive-lang' ? 'en' : null),
   setItem: () => {},

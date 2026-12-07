@@ -7,7 +7,7 @@ export function counterpartyName(invoice: InvoiceMetadata, role: InvoiceRole): s
     : invoice.seller?.name ?? invoice.seller?.nip
 }
 
-// An unknown currency code makes Intl throw, so fall back to plain "amount CODE".
+// A malformed currency code (not three letters) makes Intl throw RangeError.
 export function formatAmount(value: number, currency: string): string {
   try {
     return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value)

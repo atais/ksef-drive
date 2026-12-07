@@ -66,7 +66,6 @@ describe('ensureArchiveRoot', () => {
   })
 
   it('with two ksef-drive folders, picks the one whose .config holds more files', async () => {
-    // The stray copy is listed first (created first) and has one config file; the real archive has two.
     drive.seed('Shared/ksef-drive/.config/invoices_db_2026.json', '{}')
     drive.seed('ksef-drive/.config/categories.json', '[]')
     drive.seed('ksef-drive/.config/invoices_db_2026.json', '{}')
@@ -113,8 +112,6 @@ describe('ensureYearFolders', () => {
     beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }))
     afterEach(() => vi.useRealTimers())
 
-    // The year is the UTC year in every time zone: 23:30 UTC on 31 Dec is still 2026 in UTC
-    // (already 2027 east of UTC), 00:30 UTC on 1 Jan is 2027 (still 2026 west of UTC).
     it('stays on the old year just before UTC New Year', async () => {
       vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
       const root = drive.seed('ksef-drive')
@@ -348,9 +345,7 @@ describe('listMonthCategories', () => {
   })
 })
 
-// Two `_Koszty` folders in one month: a.xml in the first, b.xml in the second. Drive allows same-named
-// siblings; the app's ensureFolder would not make the second one, so it is created by hand here.
-// Two tabs can each create one (in-tab lock only, or two devices): ensureFolder never merges, so the reads must cover both.
+// Drive allows same-named siblings; the app's ensureFolder would not make the second one, so it is created by hand here.
 async function twoKosztyFolders(): Promise<{ root: string; month: string }> {
   const root = drive.seed('ksef-drive')
   const month = drive.seed('ksef-drive/2026/03.2026')

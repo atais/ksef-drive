@@ -149,7 +149,6 @@ describe('authenticateWithKsef', () => {
 })
 
 describe('authenticateWithKsef failure status', () => {
-  // The error carries the status code, so callers never match on message text.
   it('carries the KSeF status code of the failed auth operation', async () => {
     replies(challenge, init, { body: { status: { code: 460, description: 'Certyfikat odwołany' } } })
 

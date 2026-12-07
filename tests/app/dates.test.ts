@@ -29,8 +29,6 @@ describe('isoDate', () => {
     expect(new Date(2026, 11, 5, 20).getTimezoneOffset()).toBe(300)
   })
 
-  // KSeF counts ranges in UTC, so the day is the UTC day: 20:00 in New York is 01:00 UTC the next day.
-  // TZ stub needs the forks pool (vitest.config.ts).
   it('is the UTC calendar day, not the local day, in a zone west of UTC', () => {
     vi.stubEnv('TZ', 'America/New_York')
     expect(isoDate(new Date(2026, 11, 5, 20))).toBe('2026-12-06')
@@ -44,8 +42,6 @@ describe('isoMonthsAgo', () => {
     expect(isoMonthsAgo(0)).toBe('2026-12-06')
   })
 
-  // Computed in UTC: 02:00 UTC on Dec 1 is still Nov 30 in New York, and month arithmetic from that local date would
-  // start the window on Aug 31 instead of Sep 2. TZ stub needs the forks pool (vitest.config.ts).
   it('counts months in UTC, whatever the local zone', () => {
     vi.stubEnv('TZ', 'America/New_York')
     expect(new Date(Date.UTC(2026, 11, 1, 2)).getMonth()).toBe(10)
@@ -53,7 +49,6 @@ describe('isoMonthsAgo', () => {
     expect(isoMonthsAgo(3)).toBe('2026-09-02')
   })
 
-  // Clamps to the end of a shorter month, in UTC: Sep 31 becomes Sep 30, so the window starts on Oct 1.
   it('clamps to the end of a shorter month', () => {
     vi.setSystemTime(new Date(Date.UTC(2026, 11, 31, 12)))
     expect(isoMonthsAgo(3)).toBe('2026-10-01')
@@ -61,9 +56,7 @@ describe('isoMonthsAgo', () => {
 })
 
 describe('maxToDate', () => {
-  // KSeF: the date range is at most 100 days in UTC. The
-  // window counts both ends, so "to" is start + 99 days (inferred: the spec does
-  // not say whether the range is inclusive; 99 fits both readings).
+  // Inferred: the spec does not say whether the 100-day range counts both ends; start + 99 days fits both readings.
   it('returns the 100th day counting the start day', () => {
     expect(maxToDate('2026-09-06')).toBe('2026-12-14')
     expect(maxToDate('2026-08-15')).toBe('2026-11-22')
@@ -82,15 +75,12 @@ describe('maxToDate', () => {
   })
 
   // Guard: the TZ stub must be live here, or the zone check below passes for nothing.
-  // TZ stub needs the forks pool (vitest.config.ts).
-  // from crosses the New York DST change (Mar 8): a local-time setDate lands on 2026-04-09.
   it('counts in UTC whatever the local zone', () => {
     vi.stubEnv('TZ', 'America/New_York')
     expect(new Date(2026, 11, 5, 20).getTimezoneOffset()).toBe(300)
     expect(maxToDate('2026-01-01')).toBe('2026-04-10')
   })
 
-  // A cleared "from" date input is '' (or a partial value) and must not throw RangeError.
   it('returns an empty string for an empty or unparsable start instead of throwing', () => {
     expect(maxToDate('')).toBe('')
     expect(maxToDate('2026-13-45')).toBe('')
@@ -102,7 +92,6 @@ describe('endOfDayUtc', () => {
     expect(endOfDayUtc('2026-12-05')).toBe('2026-12-05T23:59:59.999Z')
   })
 
-  // Sync sends "from" at start of day, so start to end of maxToDate's day must stay under 100 days.
   it('keeps the widest allowed range under 100 days', () => {
     const from = '2026-09-06'
     const span = new Date(endOfDayUtc(maxToDate(from))).getTime() - new Date(from).getTime()
@@ -130,7 +119,6 @@ describe('parseMonthKey', () => {
     expect(parseMonthKey('')).toBeNull()
   })
 
-  // Months 01-12 only: invoiceFiling.ts parses the key before it names a Drive folder, so 00 and 13 must not parse.
   it('rejects a month outside 01-12', () => {
     expect(parseMonthKey('12.2026')).toEqual({ month: '12', year: '2026' })
     expect(parseMonthKey('00.2026')).toBeNull()
@@ -175,13 +163,11 @@ describe('monthOptionsForDate', () => {
     expect(new Date(2026, 11, 1, 12).getTimezoneOffset()).toBe(300)
   })
 
-  // The month comes from the issueDate string, not Date parsing. TZ stub needs the forks pool (vitest.config.ts).
   it('offers the issue month first for the 1st in a zone west of UTC', () => {
     vi.stubEnv('TZ', 'America/New_York')
     expect(monthOptionsForDate('2026-12-01')[1]).toBe('12.2026')
   })
 
-  // An unparseable date falls back to the current UTC month.
   it('falls back to the current UTC month for an unparseable date', () => {
     vi.stubEnv('TZ', 'America/New_York')
     vi.setSystemTime(new Date(Date.UTC(2026, 7, 1, 2)))

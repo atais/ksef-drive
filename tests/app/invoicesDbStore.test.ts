@@ -7,7 +7,6 @@ const YEAR_2026 = 'ksef-drive/.config/invoices_db_2026.json'
 
 let drive: FakeDrive
 let config: string
-// Fresh module instances per test: the store is a singleton.
 let invoicesDb: typeof import('../../src/app/invoicesDbStore.svelte').invoicesDb
 let session: typeof import('../../src/app/session.svelte').session
 
@@ -38,7 +37,6 @@ describe('invoicesDb store: writes need a loaded DB', () => {
     expect(Object.keys(JSON.parse(drive.textAt(YEAR_2026))).sort()).toEqual(['A', 'B'])
   })
 
-  // The malformed file stands for a failed load (a corrupt year file, or a Drive error).
   it('a save after a failed load writes no year file and keeps the file as it was', async () => {
     drive.seed(YEAR_2026, '{nie json')
     await expect(invoicesDb.load()).rejects.toThrow(SyntaxError)
@@ -80,8 +78,6 @@ function holdFirstUpload(failId?: string): () => void {
 }
 
 describe('invoicesDb store: concurrent saves', () => {
-  // Writes run one at a time from the entries as they are when each runs: a held first write {A} must not land after
-  // the second {A, B} and drop B.
   it('two overlapping saves of one year leave both entries on Drive', async () => {
     drive.seed(YEAR_2026, '{}')
     await invoicesDb.load()
@@ -94,7 +90,6 @@ describe('invoicesDb store: concurrent saves', () => {
     expect(Object.keys(JSON.parse(drive.textAt(YEAR_2026))).sort()).toEqual(['A', 'B'])
   })
 
-  // A write clears only the years it took before the await; the queued second write must still see 2026 dirty and write {A, B}.
   it('a save made while a write of its year is in flight still reaches Drive', async () => {
     drive.seed(YEAR_2026, '{}')
     await invoicesDb.load()
@@ -108,7 +103,6 @@ describe('invoicesDb store: concurrent saves', () => {
     expect(Object.keys(invoicesDb.entries).sort()).toEqual(['A', 'B'])
   })
 
-  // A failed write must keep its years dirty so the next save rewrites them.
   it('a failed write leaves its year dirty, and the next save rewrites it', async () => {
     drive.seed(YEAR_2026, '{}')
     await invoicesDb.load()
@@ -127,7 +121,6 @@ describe('invoicesDb store: concurrent saves', () => {
     expect(Object.keys(JSON.parse(drive.textAt(YEAR_2026))).sort()).toEqual(['A', 'B'])
   })
 
-  // A successful write clears only its own years: 2027, whose write is pending and fails, stays dirty so a later save of 2026 rewrites it.
   it('a failed write of one year is still retried after an overlapping save of another year', async () => {
     drive.seed(YEAR_2026, '{}')
     drive.seed(YEAR_2027, '{}')
@@ -146,7 +139,6 @@ describe('invoicesDb store: concurrent saves', () => {
 })
 
 describe('invoicesDb store: a reload behind queued writes', () => {
-  // A reload waits for queued writes; reading Drive while both saves are held returns {}, and the queued write would put that {} over the year file, losing A and B.
   it('a reload waits for the writes queued before it, so it reads them back', async () => {
     drive.seed(YEAR_2026, '{}')
     await invoicesDb.load()
@@ -167,8 +159,6 @@ describe('invoicesDb store: moved entries', () => {
   const YEAR_2025 = 'ksef-drive/.config/invoices_db_2025.json'
   const uploadPath = (path: string) => `/upload/drive/v3/files/${drive.entriesAt(path)[0].id}`
 
-  // C's failed write leaves 2026 dirty and waiting. Then A moves from 2026 to 2025 and 2025's write fails.
-  // 2026 is written first (phase 1, with C and A's old copy), so A stays in a file.
   it('a failed new-year write keeps a moved entry in its old year, even when the old year was already waiting', async () => {
     drive.seed(YEAR_2026, JSON.stringify({ A: entry('A', '03.2026') }))
     drive.seed(YEAR_2025, '{}')
@@ -198,7 +188,7 @@ describe('invoicesDb store: updatedAt stamps', () => {
   const path = (year: number) => `ksef-drive/.config/invoices_db_${year}.json`
   const T1 = '2026-03-01T10:00:00.000Z'
   const T2 = '2026-03-05T10:00:00.000Z'
-  // Pins Date so the stamp is the one under test. Only Date is faked: settle() and the fake use real timers.
+  // Only Date is faked: settle() and the fake use real timers.
   beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }))
   afterEach(() => vi.useRealTimers())
 
@@ -239,7 +229,6 @@ describe('invoicesDb store: updatedAt stamps', () => {
     expect(invoicesDb.get('A')).toMatchObject({ accepted: false, category: null, updatedAt: T2 })
   })
 
-  // end to end: the move is written, the old year's write fails, and a reload keeps the newer (moved) copy.
   it('after a failed old-year write, a reload points the entry at its new year', async () => {
     drive.seed(path(2026), '{}')
     drive.seed(path(2025), '{}')
@@ -259,7 +248,6 @@ describe('invoicesDb store: updatedAt stamps', () => {
 describe('invoicesDb store: a failed move is retried with the old year last', () => {
   const path = (year: number) => `ksef-drive/.config/invoices_db_${year}.json`
 
-  // Phase 1 writes 2025 and 2024; phase 2 then rewrites 2026, which lost A.
   it('the retry after a failed new-year write rewrites the old year last', async () => {
     drive.seed(path(2026), JSON.stringify({ A: entry('A', '03.2026') }))
     drive.seed(path(2025), '{}')
@@ -346,8 +334,6 @@ describe('invoicesDb store: two-phase writes', () => {
     expect(keysOf(2025)).toEqual([])
   })
 
-  // Chained moves: A 2026 -> 2025 and B 2025 -> 2024. C's failed save leaves 2026 dirty, so the moves' writes
-  // start with 2026, the year A leaves. 2025 must gain A before 2026 loses it.
   async function seedChain() {
     drive.seed(path(2026), JSON.stringify({ A: entry('A', '03.2026') }))
     drive.seed(path(2025), JSON.stringify({ B: entry('B', '02.2025') }))
@@ -358,8 +344,6 @@ describe('invoicesDb store: two-phase writes', () => {
     await settle()
   }
 
-  // (c) Both moves in one batch (replaceAll). Five uploads: phase 1 writes 2026, 2025, 2024; phase 2 writes
-  // 2026 and 2025.
   it.each([1, 2, 3, 4, 5])('chained moves: a failed write %i leaves no entry in no file', async (k) => {
     await seedChain()
     const reached = failUploadAt(k)
@@ -375,8 +359,6 @@ describe('invoicesDb store: two-phase writes', () => {
     expect(keysOf(2024)).toEqual(['B'])
   })
 
-  // (d) A 2026 -> 2025 and B 2025 -> 2026 in one batch: each year gains one entry and loses the other.
-  // Four uploads: phase 1 writes 2025, 2026; phase 2 writes 2026 and 2025.
   it.each([1, 2, 3, 4])('cycle: a failed write %i leaves no entry in no file', async (k) => {
     drive.seed(path(2026), JSON.stringify({ A: entry('A', '03.2026') }))
     drive.seed(path(2025), JSON.stringify({ B: entry('B', '02.2025') }))
@@ -424,7 +406,6 @@ describe('invoicesDb store: overlapping loads', () => {
     return release
   }
 
-  // A second load joins the one in flight; its own Drive read could finish after a save made meanwhile and drop that save from memory.
   it('a load called while one is in flight joins it: one Drive listing, the same promise', async () => {
     drive.seed(YEAR_2026, '{}')
     const release = holdListings()
@@ -436,8 +417,6 @@ describe('invoicesDb store: overlapping loads', () => {
     expect(drive.requests.filter((r) => r.startsWith('GET ') && r.includes('/files?'))).toHaveLength(1)
   })
 
-  // Guard for the same window: saves are refused while a load is in flight, so no load can apply a
-  // copy older than a save made after it started.
   it('a save is refused while a load is in flight', async () => {
     drive.seed(YEAR_2026, '{}')
     const release = holdListings()

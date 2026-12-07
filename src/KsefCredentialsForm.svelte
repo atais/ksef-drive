@@ -14,9 +14,7 @@
 
   let { currentCredentials = null }: Props = $props()
 
-  // Seeded once from the initial prop value on mount — not meant to track
-  // later prop changes, since each call site (new vs. edit) is a distinct
-  // component instance.
+  // Seeded once from the initial prop value on mount — not meant to track later prop changes.
   const form = untrack(() => new CredentialsForm(currentCredentials))
 
   async function handleSubmit(e: SubmitEvent) {

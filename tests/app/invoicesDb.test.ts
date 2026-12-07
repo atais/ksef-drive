@@ -58,7 +58,6 @@ describe('unfileEntries', () => {
     expect(db.A.accepted).toBe(true)
   })
 
-  // K1.pdf and .K1.xml both name K1: one invoice, counted once.
   it('counts a duplicated key once', () => {
     expect(unfileEntries(db, ['A', 'A']).unfiled).toBe(1)
   })

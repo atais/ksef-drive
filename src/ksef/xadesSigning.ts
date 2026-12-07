@@ -1,9 +1,5 @@
-// Everything runs client-side: the private key never leaves the browser.
-//
-// Keys are turned into JWKs and imported straight into WebCrypto rather than
-// round-tripped through PKCS#8 DER, which avoids ASN.1 (re)encoding bugs that
-// made crypto.subtle reject some real-world certificates with an opaque
-// DataError.
+// Keys go to WebCrypto as JWKs: PKCS#8 DER re-encoding made crypto.subtle reject
+// some real-world certificates with an opaque DataError.
 import * as forge from 'node-forge'
 import * as xadesjs from 'xadesjs'
 
@@ -65,8 +61,6 @@ function parseEcPrivateKeyOctet(octetBytes: string, curveOidFromOuter?: string):
     throw new Error('EC private key does not embed its public key point - unsupported')
   }
 
-  // BIT STRING content: first byte is the "unused bits" count, then
-  // 0x04 || X || Y (uncompressed point encoding).
   const pointBytes = publicKeyBits.slice(1)
   if (pointBytes.charCodeAt(0) !== 0x04) {
     throw new Error('Only uncompressed EC public key points are supported')

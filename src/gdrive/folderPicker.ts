@@ -22,7 +22,6 @@ interface PickerApi {
   ViewId: { FOLDERS: unknown }
   Action: { PICKED: string; CANCEL: string }
 }
-// googleAuth.ts already declares window.google for GIS, so read both loosely.
 const globals = () => window as unknown as { gapi: { load(api: string, cb: () => void): void }; google: { picker: PickerApi } }
 
 let loading: Promise<PickerApi> | null = null
@@ -45,7 +44,6 @@ export async function pickFolder(accessToken: string): Promise<DriveFile | null>
   if (!API_KEY) throw new Error('VITE_GOOGLE_API_KEY is not set')
   const picker = await loadPicker()
 
-  // Shared with me holds other owners' folders.
   const view = () => new picker.DocsView(picker.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true)
 
   return new Promise((resolve) => {

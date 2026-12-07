@@ -7,8 +7,6 @@
 </script>
 
 <div class="grid grid-cols-1 xl:grid-cols-2 gap-10 items-start">
-  <!-- Archive location comes first and is never gated: it is also the way out
-       of an archive that has no KSeF credentials yet. -->
   <div class="max-w-2xl space-y-10">
     <ArchiveLocation />
     <KsefCredentialsForm currentCredentials={session.ksefCredentials} />

@@ -1,6 +1,6 @@
-// KSeF returns NIPs in inconsistent formats (spaces, dashes), so normalize before comparing.
 export const NIP_LENGTH = 10
 
+// KSeF returns NIPs in inconsistent formats (spaces, dashes), so normalize before comparing.
 export function normalizeNip(nip: string | undefined | null): string {
   return (nip ?? '').replace(/[\s-]/g, '')
 }

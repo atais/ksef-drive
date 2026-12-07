@@ -7,8 +7,6 @@ export class CustomCategoriesPage {
   name = $state('')
   kind = $state<CategoryKind>('sold')
 
-  // The banner from a previous visit describes an action the user has already
-  // seen; the page clears it when it opens.
   constructor() {
     categoriesStore.dismissRemoval()
   }
@@ -20,10 +18,6 @@ export class CustomCategoriesPage {
     if (!categoriesStore.error) this.name = ''
   }
 
-  // Removing a category deletes its folders and everything in them, so the
-  // count of what's about to go is part of the question. A count that failed
-  // (null) leaves the question without a number rather than blocking it — the
-  // failure itself is already on screen as an error.
   async remove(key: string) {
     if (categoriesStore.removalProblemFor(key)) return
     const files = await categoriesStore.countFiles(key)

@@ -132,7 +132,6 @@ describe('saveInvoicesDb', () => {
     expectSeedA2026()
   })
 
-  // Both years passed, so the old file is rewritten without A. The store passes only the new year and gets the old one from `saved`.
   it('an entry moved to another year, with both years passed: the old file becomes {} and the new file holds it', async () => {
     await seedA2026()
     await saveInvoicesDb(TOKEN, config, { A: entry('A', '12.2025') }, ['2025', '2026'])
@@ -148,9 +147,8 @@ describe('saveInvoicesDb', () => {
     expect(await loadInvoicesDb(TOKEN, config)).toEqual({ A: entry('A', '12.2025') })
   })
 
-  // Pinned, suspected bug (latent): with only the new year passed and no `saved` copies, the old file keeps its copy and
-  // load picks one by the file-name rule. The store always passes `saved`, so its moves drop the old copy (two-phase
-  // writes in saveInvoicesDb). Sync never changes an existing monthKey, so replaceAll never moves an entry.
+  // Pinned, suspected bug (latent): with only the new year passed and no `saved` copies, the old file keeps its copy and load picks one by the file-name rule.
+  // Sync never changes an existing monthKey, so replaceAll never moves an entry.
   it('an entry moved to another year, with only the new year passed: two files hold it and load returns one copy', async () => {
     await seedA2026()
     await saveInvoicesDb(TOKEN, config, { A: entry('A', '12.2025') }, ['2025'])
@@ -184,7 +182,6 @@ describe('saveInvoicesDb', () => {
     expect(uploads[1]).toContain(idOf(2026))
   })
 
-  // The new year is written first, so a failure there leaves the old year as it was.
   it('a failed new-year write does not lose a moved entry', async () => {
     await seedA2026()
     expectSeedA2026()
@@ -199,9 +196,6 @@ describe('saveInvoicesDb', () => {
     expect(await loadInvoicesDb(TOKEN, config)).toHaveProperty('A')
   })
 
-  // The other failure order: the new year is written, then the old year's write fails. A is in both files until
-  // the old file is rewritten. Both copies carry updatedAt; the move is newer, so load keeps the post-move copy.
-  // The save rejects, so the store keeps its years dirty and the next save rewrites them.
   it('a failed old-year write after the new year is written leaves the entry in both files; load keeps the newer copy', async () => {
     await saveInvoicesDb(TOKEN, config, { A: entry('A', '03.2026', { updatedAt: EARLIER }) }, ['2026', '2025'])
     failNext(drive, (method, url) => method === 'PATCH' && url.pathname === `/upload/drive/v3/files/${idOf(2026)}`)
@@ -215,8 +209,6 @@ describe('saveInvoicesDb', () => {
     expect((await loadInvoicesDb(TOKEN, config)).A.monthKey).toBe('12.2025')
   })
 
-  // The old copy is a legacy entry (no updatedAt, saved before the stamp existed); the move is stamped by the store.
-  // Exactly one stamped copy: it wins, so load keeps the post-move copy.
   it('a failed write after a move of a legacy entry: load keeps the stamped post-move copy', async () => {
     await seedA2026()
     failNext(drive, (method, url) => method === 'PATCH' && url.pathname === `/upload/drive/v3/files/${idOf(2026)}`)
@@ -237,7 +229,6 @@ function seedYear(year: number, entries: InvoiceDbEntry[]): void {
 }
 
 describe('loadInvoicesDb: an entry in two year files', () => {
-  // loadInvoicesDb visits files in name order, so seed and listing order do not matter.
   it('keeps the copy whose file year matches its monthKey, when the other file has the later name', async () => {
     seedYear(2025, [entry('A', '12.2025', { category: 'MATCH' })])
     seedYear(2026, [entry('A', '12.2025', { category: 'WRONG_FILE' })])

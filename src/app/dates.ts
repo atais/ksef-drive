@@ -4,9 +4,6 @@ export function isoDate(date: Date): string {
   return date.toISOString().slice(0, 10)
 }
 
-// The day the window starts: the day after the same day-of-month `months` back,
-// in UTC. A day the shorter month lacks clamps to its last day (Dec 31 minus 3
-// months is Sep 30, so the window starts Oct 1).
 export function isoMonthsAgo(months: number): string {
   const now = new Date()
   const year = now.getUTCFullYear()
@@ -18,8 +15,7 @@ export function isoMonthsAgo(months: number): string {
 
 const MAX_RANGE_DAYS = 100
 
-// KSeF caps a query's range at 100 days (UTC). Sync sends "from" at start of day and "to" at end of day
-// (endOfDayUtc), so from + 99 days is the latest "to" that fits.
+// KSeF caps a query's range at 100 days (UTC).
 export function maxToDate(fromValue: string): string {
   const date = new Date(fromValue)
   if (Number.isNaN(date.getTime())) return ''
@@ -27,14 +23,11 @@ export function maxToDate(fromValue: string): string {
   return isoDate(date)
 }
 
-// The "to" bound sent to KSeF: the last millisecond of that UTC day, so the
-// day's invoices are included.
 export function endOfDayUtc(day: string): string {
   return `${day}T23:59:59.999Z`
 }
 
-// Builds a "MM.YYYY" key. The same string names the Drive month folder and
-// keys an invoice's filing month, so it has exactly one constructor.
+// The same string names the Drive month folder and keys an invoice's filing month.
 export function monthKey(month: number | string, year: number | string): string {
   return `${String(month).padStart(2, '0')}.${year}`
 }
@@ -46,9 +39,7 @@ export function parseMonthKey(monthKey: string): { month: string; year: string }
 
 const ISSUE_DATE_PATTERN = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])/
 
-// Year and month of a KSeF issueDate ("yyyy-mm-dd"), read from the string itself.
-// new Date() would parse a date-only string as UTC midnight, which is the
-// previous day west of UTC. An unparseable value falls back to the current UTC month.
+// new Date() would parse a date-only string as UTC midnight, which is the previous day west of UTC.
 export function issueYearMonth(dateStr: string): { year: number; month: number } {
   const match = ISSUE_DATE_PATTERN.exec(dateStr)
   if (match) return { year: Number(match[1]), month: Number(match[2]) }
@@ -61,7 +52,6 @@ export function monthOptionsForDate(dateStr: string): string[] {
   const options: string[] = []
 
   for (let i = -1; i <= 3; i++) {
-    // Date.UTC carries out-of-range months, so -1 rolls back into the previous year.
     const shifted = new Date(Date.UTC(year, month - 1 + i, 1))
     options.push(monthKey(shifted.getUTCMonth() + 1, shifted.getUTCFullYear()))
   }

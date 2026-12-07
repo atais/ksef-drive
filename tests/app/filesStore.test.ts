@@ -10,7 +10,6 @@ const YEAR_2026 = 'ksef-drive/.config/invoices_db_2026.json'
 const PDF = 'ksef-drive/2026/03.2026/_Koszty/A.pdf'
 
 let drive: FakeDrive
-// Fresh module instances per test: the stores are singletons.
 let invoicesDb: typeof import('../../src/app/invoicesDbStore.svelte').invoicesDb
 let session: typeof import('../../src/app/session.svelte').session
 let filesStore: typeof import('../../src/app/filesStore.svelte').filesStore
@@ -36,7 +35,6 @@ afterEach(() => {
 })
 
 describe('files page: removing a file needs the invoice DB first', () => {
-  // A failed DB reload must stop the delete; otherwise the PDF is gone and the entry still reads as accepted.
   it('removing a filed PDF while the DB reload fails keeps the PDF and shows the error', async () => {
     const pdfId = drive.seed(PDF, 'pdf')
     const entry = {

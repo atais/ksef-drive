@@ -6,9 +6,7 @@ const CATEGORIES_FILENAME = 'categories.json'
 export type CategoryKind = 'sold' | 'bought' | 'other'
 
 export interface Category {
-  // The category's name, shown as-is everywhere, and the literal name of its
-  // folder inside each month. Also its identity: an invoice DB entry
-  // references a category by this key.
+  // Its identity: an invoice DB entry references a category by this key.
   key: string
   kind: CategoryKind
 }
@@ -45,16 +43,12 @@ export function kindForRole(role: 'seller' | 'buyer'): CategoryKind {
   return role === 'seller' ? 'sold' : 'bought'
 }
 
-// Categories can be renamed or re-kinded under a filed invoice, so every read falls back to the first of the right kind.
 export function resolveCategory(categories: Category[], kind: CategoryKind, preferred?: string): string | null {
   const options = categoriesOfKind(categories, kind)
   if (preferred && options.some((category) => category.key === preferred)) return preferred
   return options[0]?.key ?? null
 }
 
-// Drive tolerates most characters in folder names, but a slash or a leading
-// dot makes a category that's confusing (or hidden) in the Drive UI, so those
-// are rejected rather than silently rewritten.
 export function validateCategoryName(name: string, existing: Category[]): string | null {
   const trimmed = name.trim()
   if (!trimmed) return i18n.t('category.nameEmpty')
@@ -70,8 +64,6 @@ export function newCategory(name: string, kind: CategoryKind): Category {
   return { key: name.trim(), kind }
 }
 
-// The app files sold and bought invoices into a category of their kind, so the
-// last sold or last bought category stays. 'other' has no minimum.
 export function removalProblem(categories: Category[], key: string): string | null {
   const category = categories.find((item) => item.key === key)
   if (!category || category.kind === 'other') return null
@@ -79,8 +71,6 @@ export function removalProblem(categories: Category[], key: string): string | nu
   return i18n.t('category.lastOfKind', { kind: kindLabel(category.kind) })
 }
 
-// Older archives have no categories file; they get the defaults. Entries that
-// don't look like categories are dropped rather than crashing the page.
 function sanitize(loaded: unknown): Category[] | null {
   if (!Array.isArray(loaded)) return null
   const categories = loaded
@@ -88,8 +78,6 @@ function sanitize(loaded: unknown): Category[] | null {
       (item): item is Category =>
         !!item && typeof item.key === 'string' && ['sold', 'bought', 'other'].includes(item.kind)
     )
-    // Drop any stray fields (older files carried a separate display title) so
-    // what's saved back stays the shape this module describes.
     .map(({ key, kind }) => ({ key, kind }))
   return categories.length > 0 ? categories : null
 }

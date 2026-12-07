@@ -22,8 +22,6 @@ export function invoiceMonthKey(invoice: InvoiceMetadata): string {
   return monthKey(month, year)
 }
 
-// The XML is the machine copy, so it is dot-prefixed to stay out of the way;
-// the PDF is what the user sees.
 export function invoiceFilename(ksefNumber: string): string {
   return `.${ksefNumber}.xml`
 }

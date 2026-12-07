@@ -46,15 +46,13 @@ export class FilesStore {
 
   readonly error = $derived(this.task.error)
 
-  // Every category with a folder in the month, empty ones included: they're
-  // still valid upload targets.
   readonly categories: Category[] = $derived(this.folders.map((section) => section.category))
 
   readonly rows: FileRow[] = $derived(
     this.folders.flatMap((section) => {
       const ids = new Map(section.files.map((f) => [f.name, f.id]))
-      // Dot-files are the app's own copies (the invoice XML), not rows.
       return section.files
+        // Dot-files are the app's own copies (the invoice XML), not rows.
         .filter((file) => !file.name.startsWith('.'))
         .map((file) => ({
           ...this.toRow(file, section.category),

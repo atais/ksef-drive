@@ -1,5 +1,3 @@
-// Keys don't interfere: one action finishing or failing never clears another key's busy flag; a run clears an error
-// only when nothing else is in flight or the error is its own.
 import { errorMessage } from './errors'
 
 const SINGLE = '@single'

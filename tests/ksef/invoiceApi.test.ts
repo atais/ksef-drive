@@ -83,8 +83,6 @@ describe('queryAllInvoicesMetadata', () => {
     expect(fetchMock).toHaveBeenCalledTimes(4)
   })
 
-  // KSeF stops answering at 10 000 records per filter set; the
-  // rest of the range is then missing, so the sync must fail instead of looking complete.
   // Only offset 0 is truncated and hasMore, so a missing throw ends the test instead of looping.
   it('throws when KSeF truncates the result at its record limit', async () => {
     metadataPages((subjectType, pageOffset) =>
@@ -108,7 +106,6 @@ describe('queryAllInvoicesMetadata', () => {
     expect(subject1Calls).toHaveLength(1)
   })
 
-  // KSeF's pageOffset is a page index (0 = first page), not a row offset.
   it('follows hasMore with page-index offsets 0, 1, 2', async () => {
     const pages: Record<number, Page> = {
       0: { hasMore: true, invoices: [invoice('P0')] },

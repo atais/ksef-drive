@@ -1,12 +1,3 @@
-// The shape of our Drive archive:
-//
-//   ksef-drive/
-//     .config/                  credentials + invoice DB + categories
-//     <yyyy>/
-//       <MM.yyyy>/
-//         _Sprzedaz/            sales invoices     \
-//         _Koszty/              cost invoices       > one folder per category
-//         Wyciagi/              bank statements    /
 import {
   deleteFile,
   ensureFolder,
@@ -23,10 +14,7 @@ const ROOT_FOLDER_NAME = 'ksef-drive'
 const CONFIG_FOLDER_NAME = '.config'
 const YEAR_PATTERN = /^\d{4}$/
 
-// The app can see every folder it created or was handed through the Picker, so
-// more than one may be named `ksef-drive`. The real archive is the one whose
-// .config has files in it (credentials, invoice DB), not whichever Drive lists
-// first.
+// The app can see every folder it created or was handed through the Picker, so more than one may be named `ksef-drive`.
 export async function ensureArchiveRoot(accessToken: string): Promise<DriveFile> {
   const candidates = (await findFolders(accessToken, ROOT_FOLDER_NAME)).sort(oldestFirst)
   if (candidates.length < 2) return candidates[0] ?? ensureFolder(accessToken, ROOT_FOLDER_NAME)
@@ -125,7 +113,7 @@ export async function createCategoryFolders(
   await Promise.all(months.map((month) => ensureFolder(accessToken, categoryName, month.id)))
 }
 
-// A month can hold several same-named folders (two tabs racing); all count as one category.
+// A month can hold several same-named folders (two tabs racing).
 async function findCategoryFolders(
   accessToken: string,
   rootFolderId: string,
@@ -155,8 +143,6 @@ export async function countCategoryFiles(
 
 export interface CategoryRemoval {
   folders: number
-  // Names of the files that went with the folders. Filed invoices are keyed by
-  // filename, so this is what tells the invoice DB which entries to unfile.
   files: string[]
   unfiled: number
 }
@@ -185,8 +171,6 @@ export interface CategorySection {
   files: DriveFile[]
 }
 
-// A missing subfolder still gives an empty section (stable page). Folders that aren't configured
-// categories (older layout) follow as "other" sections, so nothing in a month is hidden.
 export function listMonthCategories(
   accessToken: string,
   monthFolderId: string,

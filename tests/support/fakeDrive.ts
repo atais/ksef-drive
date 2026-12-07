@@ -1,20 +1,9 @@
-// In-memory fake of the Drive v3 subset that src/gdrive/driveApi.ts calls.
-// Install per test: vi.stubGlobal('fetch', fake.fetch). Bearer token must match (else 401).
-// A request outside the modelled shapes throws, naming method, path and reason (a q
-// clause: the clause). The same message goes to `unsupported`, so a caller that swallows
-// the throw cannot hide it; tests assert that list is empty.
-// Modelled: list with q (clauses 'ID' in parents, name|mimeType =|!=, trashed=; q strings
-// honour only \\ and \' escapes; nextPageToken returned, pageToken refused), metadata and
-// media GET, create (JSON, multipart), media update, PATCH trashed, PATCH move. Fields: id, name,
-// mimeType, parents, kind, createdTime (RFC 3339; creation order unless setCreatedTime changes it).
-// Refused with Drive's JSON error: missing id (404), file as parent (400), moving from a
-// non-parent (403). Drive behaviour here is from its docs and inference, not checked live.
+// Drive behaviour here is from its docs and inference, not checked live.
 const API_ORIGIN = 'https://www.googleapis.com'
 const ROOT = 'root'
 const FOLDER = 'application/vnd.google-apps.folder'
 const DEFAULT_FIELDS = ['kind', 'id', 'name', 'mimeType']
 const FIELD_NAMES = new Set(['kind', 'id', 'name', 'mimeType', 'parents', 'createdTime'])
-// Each new node is one second younger than the last.
 const CLOCK_START = Date.UTC(2026, 0, 1)
 const CR = 13
 const LF = 10
@@ -272,7 +261,6 @@ export function createFakeDrive(token = 'test-token'): FakeDrive {
     return findNode(id)
   }
 
-  // A parent must exist and be a folder; Drive refuses a file as parent.
   const folder = (id: string): Node => {
     const node = findNode(id)
     if (node.mimeType !== FOLDER) throw new HttpError(400, 'badRequest', `Invalid parent ${id}: not a folder.`)
@@ -286,7 +274,6 @@ export function createFakeDrive(token = 'test-token'): FakeDrive {
     return [value[0]]
   }
 
-  // Only the requested fields come back, as Drive does.
   const project = (node: Node, fields: string[]): Record<string, unknown> => {
     const out: Record<string, unknown> = {}
     for (const field of fields) {

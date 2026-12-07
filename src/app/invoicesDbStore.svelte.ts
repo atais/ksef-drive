@@ -1,4 +1,3 @@
-// Invoices, Files and category removal act on the same entries, so they share one loader and writer.
 import { loadInvoicesDb, saveInvoicesDb, stampChanged, unfileEntries, unfiledEntry, yearOf, type InvoiceDbEntry, type InvoicesDb } from './invoicesDb'
 import { ksefNumberFromFilename } from './invoiceFiling'
 import { i18n } from './i18n.svelte'
@@ -7,14 +6,9 @@ import { session } from './session.svelte'
 export class InvoicesDbStore {
   entries = $state<InvoicesDb>({})
   loading = $state(false)
-  // True only while the last load succeeded. Writes need it: a save built from
-  // an empty or stale copy would replace whole year files.
+  // A save built from an empty or stale copy would replace whole year files.
   loaded = $state(false)
-  // Years whose file is out of date on Drive. Cleared once written, so a
-  // failed write is retried by the next save.
   private dirty = new Set<string>()
-  // The entries as the files on Drive hold them after the last successful write (or load).
-  // saveInvoicesDb finds each moved entry's old copy here.
   private saved: InvoicesDb = {}
   private queue: Promise<void> = Promise.resolve()
   private inFlight: Promise<void> | null = null
@@ -23,16 +17,11 @@ export class InvoicesDbStore {
     return this.entries[ksefNumber]
   }
 
-  // Filed invoices are saved as "<ksefNumber>.pdf", so a Drive filename is
-  // enough to find the entry it came from.
   entryForFilename(filename: string): InvoiceDbEntry | undefined {
     return this.get(ksefNumberFromFilename(filename))
   }
 
-  // Throws rather than swallowing: callers already report their own errors,
-  // and a silently empty DB reads as "no invoices yet". One read at a time: a
-  // call made mid-read joins it, since a second read could finish first and
-  // apply a copy older than a save made meanwhile.
+  // A second read could finish first and apply a copy older than a save made meanwhile.
   load(): Promise<void> {
     if (!this.inFlight) this.inFlight = this.read().finally(() => (this.inFlight = null))
     return this.inFlight
@@ -59,25 +48,18 @@ export class InvoicesDbStore {
     if (!this.loaded) throw new Error(i18n.t('invoices.dbNotLoaded'))
   }
 
-  // For callers that need the DB but didn't put it on screen — removing a
-  // category has to unfile invoices whether or not the Invoices page has ever
-  // been opened this session.
   ensureLoaded(): Promise<void> {
     return this.loaded ? Promise.resolve() : this.load()
   }
 
-  // `years` are the years the changed entries are filed in now. Writes run one at a time, each from the
-  // entries as they are when it runs, so a slower earlier write can't land last with an older copy.
-  // A moved entry's old year needs no entry here: saveInvoicesDb finds the move from `saved`.
+  // A slower earlier write must not land last with an older copy.
   private async persist(next: InvoicesDb, years: string[]): Promise<void> {
     this.requireLoaded()
     const { accessToken, configFolderId } = session.requireDrive()
-    // Every writer (save, replaceAll, unfile) comes through here, so changed entries are stamped in one place.
     this.entries = stampChanged(next, this.entries, new Date().toISOString())
     years.forEach((year) => this.dirty.add(year))
     const write = this.queue.then(async () => {
-      // Taken before the await: a save made during this write marks its year dirty again and is
-      // written by the next queued write. A failure puts the years back so that write retries them.
+      // Taken before the await: a save made during this write marks its year dirty again and is written by the next queued write.
       const written = [...this.dirty]
       const entries = this.entries
       this.dirty.clear()
@@ -101,7 +83,6 @@ export class InvoicesDbStore {
     return this.persist({ ...this.entries, [entry.metadata.ksefNumber]: entry }, [yearOf(entry)])
   }
 
-  // An entry that moves to another year drops out of its old year's file too (saveInvoicesDb).
   replaceAll(next: InvoicesDb): Promise<void> {
     return this.persist(next, Object.values(next).map(yearOf))
   }

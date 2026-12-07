@@ -1,13 +1,10 @@
-// KSeF's API sends no CORS headers: dev requests go through the Vite proxy, production through a Cloudflare Worker (worker/).
+// KSeF's API sends no CORS headers.
 const KSEF_API = import.meta.env.DEV ? '/api/ksef' : import.meta.env.VITE_KSEF_API_BASE
 
 export interface KsefRequest extends RequestInit {
-  // Bearer token, when the endpoint needs one. Some endpoints take the
-  // session token, others a short-lived operation token.
   token?: string
 }
 
-// Callers decide on `status`, never on the message text.
 export class KsefHttpError extends Error {
   readonly status: number
 
@@ -17,12 +14,9 @@ export class KsefHttpError extends Error {
   }
 }
 
-// Generous for signing and polling calls. A request that hits it fails instead of hanging the login or a
-// logout that waits on it.
 const KSEF_TIMEOUT_MS = 30_000
 
-// KSeF puts the useful part of a failure in the response body (exception
-// codes, Polish-language detail), so it always gets folded into the error.
+// KSeF puts the useful part of a failure in the response body (exception codes, Polish-language detail).
 export async function ksefFetch(path: string, { token, headers, ...init }: KsefRequest = {}): Promise<Response> {
   const timeout = AbortSignal.timeout(KSEF_TIMEOUT_MS)
   let response: Response

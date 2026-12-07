@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // http.ts picks its base URL at import time (dev proxy vs VITE_KSEF_API_BASE),
-// so each test stubs the env and re-imports the module. No network: fetch is stubbed.
+// so each test stubs the env and re-imports the module.
 const BASE = 'https://ksef.example.test/v2'
 
 async function loadHttp(dev: boolean) {
@@ -116,8 +116,7 @@ describe('ksefFetch timeout', () => {
       signal?.addEventListener('abort', () => reject(signal.reason))
     })
 
-  // The request needs a timeout signal, or it waits forever and this test never settles. AbortSignal.timeout is stood
-  // in for by a controller (fake timers do not drive it); the test fires the timeout itself.
+  // AbortSignal.timeout is stood in for by a controller (fake timers do not drive it).
   it('gives up on a KSeF request that never answers, after 30 s, with a clear error', async () => {
     const timeout = new AbortController()
     vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal)

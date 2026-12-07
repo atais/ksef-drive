@@ -45,7 +45,6 @@ describe('counterpartyName', () => {
     expect(counterpartyName(invoice({ seller: {} }), 'buyer')).toBeUndefined()
   })
 
-  // An empty name from KSeF stays empty; the identifier fallback does not run for "". The `??` in counterpartyName is deliberate.
   it('keeps an empty buyer name empty, with no identifier fallback', () => {
     expect(counterpartyName(invoice({ buyer: { identifier: { type: 'Nip', value: '2222222222' }, name: '' } }), 'seller')).toBe(
       ''
