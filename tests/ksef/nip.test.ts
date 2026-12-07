@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isValidNip, normalizeNip, sameNip, toNipInput } from './nip'
+import { isValidNip, normalizeNip, sameNip, toNipInput } from '../../src/ksef/nip'
 
 describe('nip', () => {
   it('normalizeNip strips spaces and dashes', () => {

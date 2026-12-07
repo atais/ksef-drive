@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { InvoiceMetadata } from '../ksef/invoiceApi'
-import { counterpartyName, formatAmount } from './invoiceDisplay'
+import type { InvoiceMetadata } from '../../src/ksef/invoiceApi'
+import { counterpartyName, formatAmount } from '../../src/app/invoiceDisplay'
 
 function invoice(patch: Partial<InvoiceMetadata> = {}): InvoiceMetadata {
   return {

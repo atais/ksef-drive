@@ -14,7 +14,7 @@ import {
   resolveCategory,
   validateCategoryName,
   type Category,
-} from './categories'
+} from '../../src/app/categories'
 
 const custom: Category[] = [
   { key: 'B', kind: 'bought' },

@@ -7,7 +7,7 @@ import {
   monthKey,
   monthOptionsForDate,
   parseMonthKey,
-} from './dates'
+} from '../../src/app/dates'
 
 beforeEach(() => {
   vi.useFakeTimers()

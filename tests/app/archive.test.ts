@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { deleteFileByName, uploadFile } from '../gdrive/driveApi'
-import { createFakeDrive, type FakeDrive } from '../test/fakeDrive'
-import { failNext, settle } from '../test/helpers'
+import { deleteFileByName, uploadFile } from '../../src/gdrive/driveApi'
+import { createFakeDrive, type FakeDrive } from '../support/fakeDrive'
+import { failNext, settle } from '../support/helpers'
 import {
   countCategoryFiles,
   createCategoryFolders,
@@ -13,7 +13,7 @@ import {
   listYearMonthTree,
   removeCategoryFolders,
   type MonthFolder,
-} from './archive'
+} from '../../src/app/archive'
 
 const TOKEN = 'test-token'
 let drive: FakeDrive

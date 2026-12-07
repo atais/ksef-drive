@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The XAdES signer is mocked: these tests cover the KSeF auth protocol, not the crypto.
 // Signing is faked to append a marker so the body sent to KSeF is checkable.
-vi.mock('./xadesSigning', () => ({
+vi.mock('../../src/ksef/xadesSigning', () => ({
   signXmlWithCertificate: vi.fn(async (xml: string) => `${xml}<signed/>`),
 }))
 
@@ -19,8 +19,8 @@ const TOKEN = { token: 'tok', validUntil: '2030-01-01T00:00:00Z' }
 type Reply = { status?: number; body: unknown }
 
 let fetchMock: ReturnType<typeof vi.fn>
-let authenticateWithKsef: typeof import('./ksefAuth').authenticateWithKsef
-let signer: typeof import('./xadesSigning')
+let authenticateWithKsef: typeof import('../../src/ksef/ksefAuth').authenticateWithKsef
+let signer: typeof import('../../src/ksef/xadesSigning')
 
 // Answers each fetch in order with the next reply.
 function replies(...list: Reply[]) {
@@ -37,8 +37,8 @@ beforeEach(async () => {
   vi.resetModules()
   fetchMock = vi.fn()
   vi.stubGlobal('fetch', fetchMock)
-  ;({ authenticateWithKsef } = await import('./ksefAuth'))
-  signer = await import('./xadesSigning')
+  ;({ authenticateWithKsef } = await import('../../src/ksef/ksefAuth'))
+  signer = await import('../../src/ksef/xadesSigning')
   vi.mocked(signer.signXmlWithCertificate).mockClear()
 })
 

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createFakeDrive, type FakeDrive } from '../test/fakeDrive'
+import { createFakeDrive, type FakeDrive } from '../support/fakeDrive'
 
 // i18n.svelte.ts reads localStorage when it loads, and Node has none. Stub it
 // to the English dictionary before the import below is evaluated.
 vi.hoisted(() => vi.stubGlobal('localStorage', { getItem: () => 'en', setItem: () => {} }))
 
-import { defaultCategories, loadCategories, saveCategories, type Category } from './categories'
+import { defaultCategories, loadCategories, saveCategories, type Category } from '../../src/app/categories'
 
 const TOKEN = 'test-token'
 const FILE = 'ksef-drive/.config/categories.json'

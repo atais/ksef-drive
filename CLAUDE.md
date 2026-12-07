@@ -39,7 +39,7 @@ npm run preview   # preview production build
 ```
 
 ## Tests
-Colocated `src/**/*.test.ts`; `*.live.test.ts` is the live KSeF TE check, run only by `npm run test:ksef`. The fake Drive (`src/test/fakeDrive.ts`) and shared test helpers live in `src/test/`; prod code never imports them.
+Tests live in `tests/`, mirroring `src/` (`tests/app`, `tests/ksef`, `tests/gdrive`); `*.live.test.ts` is the live KSeF TE check, run only by `npm run test:ksef`. Shared test code (fake Drive `tests/support/fakeDrive.ts`, helpers, live setup) lives in `tests/support/`; `src/` never imports `tests/`.
 
 ## Environment
 See `.env.example` for required environment variables.

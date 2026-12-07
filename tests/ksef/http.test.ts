@@ -8,7 +8,7 @@ async function loadHttp(dev: boolean) {
   vi.stubEnv('DEV', dev)
   vi.stubEnv('VITE_KSEF_API_BASE', BASE)
   vi.resetModules()
-  return import('./http')
+  return import('../../src/ksef/http')
 }
 
 let fetchMock: ReturnType<typeof vi.fn>

@@ -55,16 +55,18 @@ npm run lint        # Run ESLint
 
 | Command | Runs | Network |
 | --- | --- | --- |
-| `npm test` | Offline suite: `src/**/*.test.ts`, except `*.live.test.ts` | no |
-| `npm run test:ksef` | Live KSeF test-environment check: `src/ksef/ksefTe.live.test.ts` | yes |
+| `npm test` | Offline suite: `tests/**/*.test.ts`, except `*.live.test.ts` | no |
+| `npm run test:ksef` | Live KSeF test-environment check: `tests/ksef/ksefTe.live.test.ts` | yes |
 | `npm run check` | `svelte-check` over the `.svelte` files (`tsconfig.app.json`) | no |
 | `npm run lint` | ESLint | no |
+
+Tests live in `tests/`, mirroring `src/` (`tests/app`, `tests/ksef`, `tests/gdrive`). Shared test code (fake Drive, helpers, live setup) is in `tests/support/`. Nothing under `src/` imports `tests/`. `npm run build` type-checks tests through `tsconfig.test.json`.
 
 **Offline suite (`npm test`)**
 - Pure logic (NIP, dates, categories, invoice filing and naming); the KSeF client (auth and polling, invoice query paging, errors) with `fetch` stubbed; Drive-touching app code and the `.svelte.ts` stores against the fake Drive. No offline test calls the network.
 - Not covered: `.svelte` markup and rendering. There is no DOM environment (`package.json` has no jsdom or happy-dom).
 
-**Fake Drive (`src/test/fakeDrive.ts`)**
+**Fake Drive (`tests/support/fakeDrive.ts`)**
 - Models the Drive v3 calls that `src/gdrive/driveApi.ts` makes, installed as a `fetch` stub.
 - Any other endpoint, method or `q` clause throws, naming it, so a test cannot pass on an unmodelled call.
 - Refused: `pageToken`, `orderBy`, permissions, export, resumable upload, multi-parent moves.
@@ -72,7 +74,7 @@ npm run lint        # Run ESLint
 - Known gap: `queryFiles` (`src/gdrive/driveApi.ts:65-76`) asks for one page of up to 1000 entries and does not read `nextPageToken`. The one test for it is marked expected to fail.
 
 **Live TE check (`npm run test:ksef`)**
-- Runs with `--mode ksef`, which also loads `src/test/setupKsefLive.ts` (registers the xadesjs Node engine). Offline runs do not load it.
+- Runs with `--mode ksef`, which also loads `tests/support/setupKsefLive.ts` (registers the xadesjs Node engine). Offline runs do not load it.
 - Each run generates an in-memory self-signed RSA-2048 seal with subject `VATPL-<NIP>` and a random NIP. Nothing is registered on TE beforehand. No secret is read or stored.
 - Runs the real `authenticateWithKsef` and `queryAllInvoicesMetadata`, with no mocks. A negative case checks that a NIP the seal does not hold fails auth with `Brak przypisanych uprawnień.`
 - Each run makes real TE calls (about two auth attempts and one metadata query). Do not run it in a loop.

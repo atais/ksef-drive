@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TaskState } from './task.svelte'
+import { TaskState } from '../../src/app/task.svelte'
 
 // Imports the runes module (`$state` / `$derived` in task.svelte.ts): proves the
 // Svelte plugin compiles .svelte.ts files under Vitest.

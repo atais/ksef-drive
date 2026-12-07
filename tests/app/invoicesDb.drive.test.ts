@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createFakeDrive, type FakeDrive } from '../test/fakeDrive'
-import { entry, failNext, settle } from '../test/helpers'
-import { loadInvoicesDb, saveInvoicesDb, unfileEntries, type InvoiceDbEntry, type InvoicesDb } from './invoicesDb'
+import { createFakeDrive, type FakeDrive } from '../support/fakeDrive'
+import { entry, failNext, settle } from '../support/helpers'
+import { loadInvoicesDb, saveInvoicesDb, unfileEntries, type InvoiceDbEntry, type InvoicesDb } from '../../src/app/invoicesDb'
 
 const TOKEN = 'test-token'
 const CONFIG = 'ksef-drive/.config'

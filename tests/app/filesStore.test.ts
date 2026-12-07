@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { DriveFile } from '../gdrive/driveApi'
-import type { InvoiceMetadata } from '../ksef/invoiceApi'
-import { createFakeDrive, type FakeDrive } from '../test/fakeDrive'
-import { driveError500, englishStorage } from '../test/helpers'
-import type { InvoiceDbEntry } from './invoicesDb'
+import type { DriveFile } from '../../src/gdrive/driveApi'
+import type { InvoiceMetadata } from '../../src/ksef/invoiceApi'
+import { createFakeDrive, type FakeDrive } from '../support/fakeDrive'
+import { driveError500, englishStorage } from '../support/helpers'
+import type { InvoiceDbEntry } from '../../src/app/invoicesDb'
 
 const TOKEN = 'test-token'
 const YEAR_2026 = 'ksef-drive/.config/invoices_db_2026.json'
@@ -11,16 +11,16 @@ const PDF = 'ksef-drive/2026/03.2026/_Koszty/A.pdf'
 
 let drive: FakeDrive
 // Fresh module instances per test: the stores are singletons.
-let invoicesDb: typeof import('./invoicesDbStore.svelte').invoicesDb
-let session: typeof import('./session.svelte').session
-let filesStore: typeof import('./filesStore.svelte').filesStore
+let invoicesDb: typeof import('../../src/app/invoicesDbStore.svelte').invoicesDb
+let session: typeof import('../../src/app/session.svelte').session
+let filesStore: typeof import('../../src/app/filesStore.svelte').filesStore
 
 beforeEach(async () => {
   vi.stubGlobal('localStorage', englishStorage)
   vi.resetModules()
-  ;({ invoicesDb } = await import('./invoicesDbStore.svelte'))
-  ;({ session } = await import('./session.svelte'))
-  ;({ filesStore } = await import('./filesStore.svelte'))
+  ;({ invoicesDb } = await import('../../src/app/invoicesDbStore.svelte'))
+  ;({ session } = await import('../../src/app/session.svelte'))
+  ;({ filesStore } = await import('../../src/app/filesStore.svelte'))
   drive = createFakeDrive(TOKEN)
   vi.stubGlobal('fetch', drive.fetch)
   const root = drive.seed('ksef-drive')

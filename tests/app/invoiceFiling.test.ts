@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { InvoiceMetadata } from '../ksef/invoiceApi'
+import type { InvoiceMetadata } from '../../src/ksef/invoiceApi'
 import {
   invoiceFilename,
   invoiceMonthKey,
   invoicePdfFilename,
   invoiceRole,
   ksefNumberFromFilename,
-} from './invoiceFiling'
+} from '../../src/app/invoiceFiling'
 
 function invoice(patch: Partial<InvoiceMetadata> = {}): InvoiceMetadata {
   return {

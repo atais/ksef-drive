@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createFakeDrive, type FakeDrive } from '../test/fakeDrive'
-import { driveError500, englishStorage, entry, failNext, settle } from '../test/helpers'
+import { createFakeDrive, type FakeDrive } from '../support/fakeDrive'
+import { driveError500, englishStorage, entry, failNext, settle } from '../support/helpers'
 
 const TOKEN = 'test-token'
 const YEAR_2026 = 'ksef-drive/.config/invoices_db_2026.json'
@@ -8,14 +8,14 @@ const YEAR_2026 = 'ksef-drive/.config/invoices_db_2026.json'
 let drive: FakeDrive
 let config: string
 // Fresh module instances per test: the store is a singleton.
-let invoicesDb: typeof import('./invoicesDbStore.svelte').invoicesDb
-let session: typeof import('./session.svelte').session
+let invoicesDb: typeof import('../../src/app/invoicesDbStore.svelte').invoicesDb
+let session: typeof import('../../src/app/session.svelte').session
 
 beforeEach(async () => {
   vi.stubGlobal('localStorage', englishStorage)
   vi.resetModules()
-  ;({ invoicesDb } = await import('./invoicesDbStore.svelte'))
-  ;({ session } = await import('./session.svelte'))
+  ;({ invoicesDb } = await import('../../src/app/invoicesDbStore.svelte'))
+  ;({ session } = await import('../../src/app/session.svelte'))
   drive = createFakeDrive(TOKEN)
   vi.stubGlobal('fetch', drive.fetch)
   const root = drive.seed('ksef-drive')

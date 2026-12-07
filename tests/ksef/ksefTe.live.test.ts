@@ -4,9 +4,9 @@
 
 import * as forge from 'node-forge'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { KsefAccessTokenResponse, KsefCredentials } from './ksefAuth'
-import type { InvoiceMetadata } from './invoiceApi'
-import { isValidNip } from './nip'
+import type { KsefAccessTokenResponse, KsefCredentials } from '../../src/ksef/ksefAuth'
+import type { InvoiceMetadata } from '../../src/ksef/invoiceApi'
+import { isValidNip } from '../../src/ksef/nip'
 
 const TE_API_BASE = 'https://api-test.ksef.mf.gov.pl/v2'
 const NIP_WEIGHTS = [6, 5, 7, 2, 3, 4, 5, 6, 7]
@@ -69,8 +69,8 @@ function syncShapedRange(now = new Date()) {
 }
 
 describe('KSeF test environment', () => {
-  let ksefAuth: typeof import('./ksefAuth')
-  let invoiceApi: typeof import('./invoiceApi')
+  let ksefAuth: typeof import('../../src/ksef/ksefAuth')
+  let invoiceApi: typeof import('../../src/ksef/invoiceApi')
   let credentials: KsefCredentials
   let tokens: KsefAccessTokenResponse
 
@@ -79,8 +79,8 @@ describe('KSeF test environment', () => {
     vi.stubEnv('VITE_KSEF_API_BASE', TE_API_BASE)
     // Engine is set by setupKsefLive.ts; it survives resetModules only because xadesjs is externalized.
     vi.resetModules()
-    ksefAuth = await import('./ksefAuth')
-    invoiceApi = await import('./invoiceApi')
+    ksefAuth = await import('../../src/ksef/ksefAuth')
+    invoiceApi = await import('../../src/ksef/invoiceApi')
 
     credentials = sealCredentials(randomNip())
     tokens = await ksefAuth.authenticateWithKsef(credentials)

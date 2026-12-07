@@ -1,7 +1,7 @@
 // Test-only helpers shared by the store and app tests. Nothing here is imported by production code.
 import { vi } from 'vitest'
-import type { InvoiceDbEntry } from '../app/invoicesDb'
-import type { InvoiceMetadata } from '../ksef/invoiceApi'
+import type { InvoiceDbEntry } from '../../src/app/invoicesDb'
+import type { InvoiceMetadata } from '../../src/ksef/invoiceApi'
 import type { FakeDrive } from './fakeDrive'
 
 // i18n.svelte.ts and session.svelte.ts read localStorage when they load, and

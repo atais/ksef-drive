@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { InvoiceMetadata, InvoiceQueryDateRange } from './invoiceApi'
+import type { InvoiceMetadata, InvoiceQueryDateRange } from '../../src/ksef/invoiceApi'
 
 const BASE = 'https://ksef.example.test/v2'
 const ALL_SUBJECTS = ['Subject1', 'Subject2', 'Subject3', 'SubjectAuthorized']
@@ -8,7 +8,7 @@ const DATE_RANGE: InvoiceQueryDateRange = { dateType: 'Issue', from: '2026-01-01
 type Page = { hasMore: boolean; isTruncated?: boolean; invoices: Partial<InvoiceMetadata>[] }
 
 let fetchMock: ReturnType<typeof vi.fn>
-let api: typeof import('./invoiceApi')
+let api: typeof import('../../src/ksef/invoiceApi')
 
 const invoice = (ksefNumber: string): Partial<InvoiceMetadata> => ({ ksefNumber })
 
@@ -32,7 +32,7 @@ beforeEach(async () => {
   vi.resetModules()
   fetchMock = vi.fn()
   vi.stubGlobal('fetch', fetchMock)
-  api = await import('./invoiceApi')
+  api = await import('../../src/ksef/invoiceApi')
 })
 
 afterEach(() => {

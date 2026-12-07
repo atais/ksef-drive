@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import * as api from './driveApi'
-import { createFakeDrive, type FakeDrive } from '../test/fakeDrive'
-import { failNext, fakeWebLocks } from '../test/helpers'
+import * as api from '../../src/gdrive/driveApi'
+import { createFakeDrive, type FakeDrive } from '../support/fakeDrive'
+import { failNext, fakeWebLocks } from '../support/helpers'
 
 const TOKEN = 'test-token'
 let drive: FakeDrive
@@ -156,7 +156,7 @@ describe('ensureFolder under a parent (B3): one copy across tabs; copies are nev
   // A second module instance, as a second browser tab has: its own in-tab lock.
   async function otherTab(): Promise<typeof api> {
     vi.resetModules()
-    return import('./driveApi')
+    return import('../../src/gdrive/driveApi')
   }
 
   // A same-named folder made on purpose, as another tab's create would (drive.seed would reuse the first one).

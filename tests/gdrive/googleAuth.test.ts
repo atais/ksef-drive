@@ -7,7 +7,7 @@ type TokenConfig = {
   error_callback?: (error: { type: string }) => void
 }
 
-let requestGoogleAccessToken: typeof import('./googleAuth').requestGoogleAccessToken
+let requestGoogleAccessToken: typeof import('../../src/gdrive/googleAuth').requestGoogleAccessToken
 let config: TokenConfig | undefined
 
 beforeEach(async () => {
@@ -25,7 +25,7 @@ beforeEach(async () => {
     },
   })
   vi.resetModules()
-  ;({ requestGoogleAccessToken } = await import('./googleAuth'))
+  ;({ requestGoogleAccessToken } = await import('../../src/gdrive/googleAuth'))
 })
 
 afterEach(() => {

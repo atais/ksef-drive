@@ -1,18 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { InvoiceMetadata } from '../ksef/invoiceApi'
-import { createFakeDrive, type FakeDrive } from '../test/fakeDrive'
-import { driveError500, englishStorage, memoryStorage } from '../test/helpers'
-import type { InvoiceDbEntry } from './invoicesDb'
+import type { InvoiceMetadata } from '../../src/ksef/invoiceApi'
+import { createFakeDrive, type FakeDrive } from '../support/fakeDrive'
+import { driveError500, englishStorage, memoryStorage } from '../support/helpers'
+import type { InvoiceDbEntry } from '../../src/app/invoicesDb'
 
 // The XAdES signer is not under test here: KSeF's answers are.
-vi.mock('../ksef/xadesSigning', () => ({ signXmlWithCertificate: async (xml: string) => xml }))
+vi.mock('../../src/ksef/xadesSigning', () => ({ signXmlWithCertificate: async (xml: string) => xml }))
 
 const TOKEN = 'test-token'
 const YEAR_2026 = 'ksef-drive/.config/invoices_db_2026.json'
 const pause = () => new Promise((resolve) => setTimeout(resolve, 10))
 
-let session: typeof import('./session.svelte').session
-let invoicesDb: typeof import('./invoicesDbStore.svelte').invoicesDb
+let session: typeof import('../../src/app/session.svelte').session
+let invoicesDb: typeof import('../../src/app/invoicesDbStore.svelte').invoicesDb
 let drive: FakeDrive
 let reloads: number
 
@@ -21,8 +21,8 @@ beforeEach(async () => {
   // The stored session lives in sessionStorage: an empty, real key-value store per test.
   vi.stubGlobal('sessionStorage', memoryStorage())
   vi.resetModules()
-  ;({ session } = await import('./session.svelte'))
-  ;({ invoicesDb } = await import('./invoicesDbStore.svelte'))
+  ;({ session } = await import('../../src/app/session.svelte'))
+  ;({ invoicesDb } = await import('../../src/app/invoicesDbStore.svelte'))
   drive = createFakeDrive(TOKEN)
   vi.stubGlobal('fetch', drive.fetch)
   reloads = 0

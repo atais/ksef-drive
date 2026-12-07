@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { entry } from '../test/helpers'
-import { unfileEntries, unfiledEntry, yearOf, type InvoicesDb } from './invoicesDb'
+import { entry } from '../support/helpers'
+import { unfileEntries, unfiledEntry, yearOf, type InvoicesDb } from '../../src/app/invoicesDb'
 
 describe('unfiledEntry', () => {
   it('clears accepted and category, keeping everything else', () => {

@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createFakeDrive, type FakeDrive } from '../test/fakeDrive'
-import type { FilingTarget } from './invoiceFiling'
+import { createFakeDrive, type FakeDrive } from '../support/fakeDrive'
+import type { FilingTarget } from '../../src/app/invoiceFiling'
 
 // Mocked with a factory so the vendored PDF converter (ksef/invoicePdf.ts, 3 MB) never loads.
-vi.mock('../ksef/invoicePdf', () => ({ renderInvoicePdf: vi.fn() }))
+vi.mock('../../src/ksef/invoicePdf', () => ({ renderInvoicePdf: vi.fn() }))
 
-type Filing = typeof import('./invoiceFiling')
-type DriveApi = typeof import('../gdrive/driveApi')
-type Pdf = typeof import('../ksef/invoicePdf')
+type Filing = typeof import('../../src/app/invoiceFiling')
+type DriveApi = typeof import('../../src/gdrive/driveApi')
+type Pdf = typeof import('../../src/ksef/invoicePdf')
 
 const TOKEN = 'test-token'
 const SESSION = 'sess'
@@ -76,9 +76,9 @@ beforeEach(async () => {
   failNext = null
   vi.stubGlobal('fetch', route)
   // Dynamic imports after resetModules, so the modules and the mock share one instance.
-  filing = await import('./invoiceFiling')
-  api = await import('../gdrive/driveApi')
-  pdf = await import('../ksef/invoicePdf')
+  filing = await import('../../src/app/invoiceFiling')
+  api = await import('../../src/gdrive/driveApi')
+  pdf = await import('../../src/ksef/invoicePdf')
   vi.mocked(pdf.renderInvoicePdf).mockImplementation(
     async (xml, ksefNumber) => new Blob([`PDF ${ksefNumber} ${xml}`], { type: 'application/pdf' })
   )

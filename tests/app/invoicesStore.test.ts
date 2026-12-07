@@ -1,29 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { InvoiceMetadata } from '../ksef/invoiceApi'
-import { createFakeDrive, type FakeDrive } from '../test/fakeDrive'
-import { englishStorage } from '../test/helpers'
-import type { InvoiceDbEntry } from './invoicesDb'
-import type { InvoiceRow } from './invoicesStore.svelte'
+import type { InvoiceMetadata } from '../../src/ksef/invoiceApi'
+import { createFakeDrive, type FakeDrive } from '../support/fakeDrive'
+import { englishStorage } from '../support/helpers'
+import type { InvoiceDbEntry } from '../../src/app/invoicesDb'
+import type { InvoiceRow } from '../../src/app/invoicesStore.svelte'
 
 const TOKEN = 'test-token'
 const YEAR_2026 = 'ksef-drive/.config/invoices_db_2026.json'
 
 let drive: FakeDrive
 // Fresh module instances per test: the stores are singletons.
-let invoicesDb: typeof import('./invoicesDbStore.svelte').invoicesDb
-let session: typeof import('./session.svelte').session
-let InvoicesStore: typeof import('./invoicesStore.svelte').InvoicesStore
-let i18n: typeof import('./i18n.svelte').i18n
-let confirmDialog: typeof import('./confirm.svelte').confirmDialog
+let invoicesDb: typeof import('../../src/app/invoicesDbStore.svelte').invoicesDb
+let session: typeof import('../../src/app/session.svelte').session
+let InvoicesStore: typeof import('../../src/app/invoicesStore.svelte').InvoicesStore
+let i18n: typeof import('../../src/app/i18n.svelte').i18n
+let confirmDialog: typeof import('../../src/app/confirm.svelte').confirmDialog
 
 beforeEach(async () => {
   vi.stubGlobal('localStorage', englishStorage)
   vi.resetModules()
-  ;({ invoicesDb } = await import('./invoicesDbStore.svelte'))
-  ;({ session } = await import('./session.svelte'))
-  ;({ InvoicesStore } = await import('./invoicesStore.svelte'))
-  ;({ i18n } = await import('./i18n.svelte'))
-  ;({ confirmDialog } = await import('./confirm.svelte'))
+  ;({ invoicesDb } = await import('../../src/app/invoicesDbStore.svelte'))
+  ;({ session } = await import('../../src/app/session.svelte'))
+  ;({ InvoicesStore } = await import('../../src/app/invoicesStore.svelte'))
+  ;({ i18n } = await import('../../src/app/i18n.svelte'))
+  ;({ confirmDialog } = await import('../../src/app/confirm.svelte'))
   drive = createFakeDrive(TOKEN)
   vi.stubGlobal('fetch', drive.fetch)
   const root = drive.seed('ksef-drive')
