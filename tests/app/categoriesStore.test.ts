@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFakeDrive, type FakeDrive } from '../support/fakeDrive'
-import { driveError500, englishStorage } from '../support/helpers'
+import { driveError500, englishStorage, failNext, settle } from '../support/helpers'
 
 const TOKEN = 'test-token'
 const CATEGORIES = 'ksef-drive/.config/categories.json'
@@ -92,6 +92,33 @@ describe('categories store: removing a category', () => {
     expect(drive.paths()).toContain(`${CAT}/.K1.xml`)
     expect(categoriesStore.categories.map((category) => category.key)).toContain('_Koszty')
     expect(categoriesStore.error).toBeTruthy()
+  })
+
+  it('a failed trash leaves no invoice filed against a trashed folder, and a retry finishes the removal', async () => {
+    const jan = 'ksef-drive/2026/01.2026/_Koszty'
+    const feb = 'ksef-drive/2026/02.2026/_Koszty'
+    drive.seed(`${jan}/.K1.xml`, '<xml/>')
+    drive.seed(`${feb}/.K2.xml`, '<xml/>')
+    const febFolder = drive.seed(feb)
+    const filed = (ksefNumber: string, monthKey: string) => ({ metadata: { ksefNumber }, accepted: true, ignored: false, monthKey, category: '_Koszty' })
+    drive.seed('ksef-drive/.config/invoices_db_2026.json', JSON.stringify({ K1: filed('K1', '01.2026'), K2: filed('K2', '02.2026') }))
+    await categoriesStore.load(TOKEN, config)
+    failNext(drive, (method, url) => method === 'PATCH' && url.pathname === `/drive/v3/files/${febFolder}` && url.search === '')
+
+    await categoriesStore.remove('_Koszty')
+    await settle()
+
+    expect(categoriesStore.error).toBeTruthy()
+    const db = JSON.parse(drive.textAt('ksef-drive/.config/invoices_db_2026.json'))
+    expect(db.K1.accepted).toBe(false)
+    expect(db.K2.accepted).toBe(false)
+    expect(categoriesStore.categories.map((category) => category.key)).toContain('_Koszty')
+
+    await categoriesStore.remove('_Koszty')
+
+    expect(categoriesStore.error).toBeNull()
+    expect(categoriesStore.categories.map((category) => category.key)).not.toContain('_Koszty')
+    expect(drive.paths().filter((path) => path.includes('/_Koszty'))).toEqual([])
   })
 })
 

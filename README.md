@@ -81,7 +81,7 @@ Tests live in `tests/`, mirroring `src/` (`tests/app`, `tests/ksef`, `tests/gdri
 
 **KSeF TE facts** (official docs: https://github.com/CIRFMF/ksef-docs; `open-api.json` is the spec)
 - Base URL `https://api-test.ksef.mf.gov.pl/v2`. Self-signed certificates are accepted only on TE (`auth/testowe-certyfikaty-i-podpisy-xades.md`, `srodowiska.md`).
-- Seal: RSA of at least 2048 bits, RSA-SHA256, SHA-256 digest, enveloped XAdES (`auth/podpis-xades.md`). Subject `organizationIdentifier` is `VATPL-<NIP>` (`auth/podpis-xades.md`). A signature without `SigningCertificate` gets `400`, `exceptionCode` 9105 from TE; the app adds it at `src/ksef/xadesSigning.ts:197`.
+- Seal: RSA of at least 2048 bits, RSA-SHA256, SHA-256 digest, enveloped XAdES (`auth/podpis-xades.md`). Subject `organizationIdentifier` is `VATPL-<NIP>` (`auth/podpis-xades.md`). A signature without `SigningCertificate` gets `400`, `exceptionCode` 9105 from TE; the app adds it in `signXmlWithCertificate` (`src/ksef/xadesSigning.ts`).
 - NIP: first digit 1-9, and digits 2 and 3 not both 0 (`Nip` pattern in `open-api.json`). TE rejects `4009341087`.
 - A subject needs an active permission in the context, or no token is issued: poll status 415, "Brak przypisanych uprawnień." (`auth/uwierzytelnianie.md`, status table in `open-api.json`).
 - Metadata query: date range at most 100 days, in UTC (`InvoiceQueryDateRange` in `open-api.json`).
@@ -152,3 +152,4 @@ Components read state from `app/` singletons (`session`, `navigation`, `categori
 - KSeF requires Polish tax ID + credentials
 - Drive folder listings return at most 1000 entries: `queryFiles` (`src/gdrive/driveApi.ts`) reads one page and does not follow `nextPageToken`. The expected-to-fail test in `driveApi.test.ts` records it.
 - When Drive already holds two same-named `.config`, year or month folders, the app uses the oldest one.
+- Two tabs or devices saving the invoice DB at the same time: each save rewrites whole year files from its own copy without re-reading Drive, so the later save overwrites the other's changes (accepted, ignored, category) for that year.

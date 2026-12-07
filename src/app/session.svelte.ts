@@ -209,6 +209,7 @@ export class Session {
   async logout() {
     await invoicesDb.idle()
     sessionStorage.removeItem(STORAGE_KEY)
+    localStorage.removeItem(ARCHIVE_FOLDER_KEY)
     this.user = null
     this.accessToken = null
     this.configFolderId = null
@@ -225,8 +226,10 @@ export class Session {
       throw new Error(i18n.t('session.notConnectedDrive'))
     }
 
+    this.authAttempt++
     this.savingCredentials = true
     try {
+      await this.discarding
       await writeJsonFile(this.accessToken, this.configFolderId, CREDENTIALS_FILENAME, credentials)
       this.ksefCredentials = credentials
       this.persist()
@@ -242,9 +245,9 @@ export class Session {
     }
   }
 
-  // Each call takes the next number. Only the newest may change the session:
+  // Each auth call and each save takes the next number. Only the newest may change the session:
   // an older call still in flight (its credentials were replaced) must not
-  // overwrite the token, the error, or the credentials just saved.
+  // overwrite the token, the error, or the credentials just saved, nor discard them.
   private authAttempt = 0
 
   async authenticateKsef(credentials: KsefCredentials) {
@@ -257,9 +260,15 @@ export class Session {
       console.error('KSEF auth failed:', error)
       if (attempt !== this.authAttempt) return
       this.ksefError = errorMessage(error, String(error))
-      if (isInvalidCredentialsError(error)) await this.discardKsefCredentials(attempt)
+      if (isInvalidCredentialsError(error)) {
+        this.discarding = this.discardKsefCredentials(attempt)
+        await this.discarding
+      }
     }
   }
+
+  // A save waits on this: its write must not land while the delete is trashing the file.
+  private discarding: Promise<void> = Promise.resolve()
 
   private async discardKsefCredentials(attempt: number) {
     if (this.accessToken && this.configFolderId) {

@@ -13,6 +13,7 @@ import {
   findFolders,
   listFilesOnly,
   listSubfolders,
+  oldestFirst,
   type DriveFile,
 } from '../gdrive/driveApi'
 import type { Category } from './categories'
@@ -27,7 +28,7 @@ const YEAR_PATTERN = /^\d{4}$/
 // .config has files in it (credentials, invoice DB), not whichever Drive lists
 // first.
 export async function ensureArchiveRoot(accessToken: string): Promise<DriveFile> {
-  const candidates = await findFolders(accessToken, ROOT_FOLDER_NAME)
+  const candidates = (await findFolders(accessToken, ROOT_FOLDER_NAME)).sort(oldestFirst)
   if (candidates.length < 2) return candidates[0] ?? ensureFolder(accessToken, ROOT_FOLDER_NAME)
 
   const sizes = await Promise.all(
@@ -157,25 +158,26 @@ export interface CategoryRemoval {
   // Names of the files that went with the folders. Filed invoices are keyed by
   // filename, so this is what tells the invoice DB which entries to unfile.
   files: string[]
+  unfiled: number
 }
 
-// Drive removes a folder's descendants with it.
+// `unfile` runs with every file name before any folder is trashed. A trash that
+// fails part way then leaves no invoice filed against a folder in the trash, and
+// a retry finds the folders still there. Drive removes a folder's descendants with it.
 export async function removeCategoryFolders(
   accessToken: string,
   rootFolderId: string,
-  categoryName: string
+  categoryName: string,
+  unfile: (filenames: string[]) => Promise<number>
 ): Promise<CategoryRemoval> {
   const folders = await findCategoryFolders(accessToken, rootFolderId, categoryName)
+  const listed = await Promise.all(folders.map((folder) => listFilesOnly(accessToken, folder.id)))
+  const files = listed.flat().map((file) => file.name)
 
-  const removed = await Promise.all(
-    folders.map(async (folder) => {
-      const files = await listFilesOnly(accessToken, folder.id)
-      await deleteFile(accessToken, folder.id)
-      return files.map((file) => file.name)
-    })
-  )
+  const unfiled = await unfile(files)
+  await Promise.all(folders.map((folder) => deleteFile(accessToken, folder.id)))
 
-  return { folders: folders.length, files: removed.flat() }
+  return { folders: folders.length, files, unfiled }
 }
 
 export interface CategorySection {

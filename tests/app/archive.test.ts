@@ -30,6 +30,8 @@ afterEach(() => {
 
 const sorted = (paths: string[]) => [...paths].sort()
 
+const unfile = async (names: string[]) => names.length
+
 function yearPaths(year: string, categories: string[]): string[] {
   const out = [`ksef-drive/${year}/`]
   for (let m = 1; m <= 12; m++) {
@@ -52,6 +54,15 @@ describe('ensureArchiveRoot', () => {
     const root = await ensureArchiveRoot(TOKEN)
     expect(root.id).toBe(existing)
     expect(drive.paths()).toEqual(['ksef-drive/'])
+  })
+
+  it('with two ksef-drive folders that hold equally many files, picks the oldest', async () => {
+    const newer = drive.seed('ksef-drive')
+    drive.setCreatedTime(newer, '2026-02-01T00:00:00Z')
+    const older = drive.seed('Shared/ksef-drive')
+    drive.setCreatedTime(older, '2026-01-01T00:00:00Z')
+    const root = await ensureArchiveRoot(TOKEN)
+    expect(root.id).toBe(older)
   })
 
   it('with two ksef-drive folders, picks the one whose .config holds more files', async () => {
@@ -238,7 +249,7 @@ describe('removeCategoryFolders', () => {
     drive.seed('ksef-drive/2026/02.2026')
     const root = drive.seed('ksef-drive')
 
-    const result = await removeCategoryFolders(TOKEN, root, '_Koszty')
+    const result = await removeCategoryFolders(TOKEN, root, '_Koszty', unfile)
 
     expect(result.folders).toBe(2)
     expect(result.files.sort()).toEqual(['a.xml', 'c.xml'])
@@ -259,7 +270,7 @@ describe('removeCategoryFolders', () => {
   it('leaves nothing for countCategoryFiles to count afterwards', async () => {
     drive.seed('ksef-drive/2026/01.2026/_Koszty/a.xml', 'a')
     const root = drive.seed('ksef-drive')
-    await removeCategoryFolders(TOKEN, root, '_Koszty')
+    await removeCategoryFolders(TOKEN, root, '_Koszty', unfile)
     expect(await countCategoryFiles(TOKEN, root, '_Koszty')).toBe(0)
   })
 
@@ -267,22 +278,28 @@ describe('removeCategoryFolders', () => {
     drive.seed('ksef-drive/2026/01.2026')
     const root = drive.seed('ksef-drive')
     const before = drive.paths()
-    expect(await removeCategoryFolders(TOKEN, root, '_Koszty')).toEqual({ folders: 0, files: [] })
+    expect(await removeCategoryFolders(TOKEN, root, '_Koszty', unfile)).toEqual({ folders: 0, files: [], unfiled: 0 })
     expect(drive.paths()).toEqual(before)
   })
 
-  // Pinned, suspected bug: removeCategoryFolders trashes in parallel, so one failed trash rejects the whole call.
-  // The other month's folder is already trashed and the caller gets no file names, so invoicesDb.unfile never runs
-  // for those invoices.
-  it('one trash failing: the other month is trashed anyway and the caller gets only the rejection', async () => {
+  it('one trash failing: every invoice is unfiled before any folder is trashed, and the caller gets the rejection', async () => {
     drive.seed('ksef-drive/2026/01.2026/_Koszty/a.xml', 'a')
     drive.seed('ksef-drive/2026/02.2026/_Koszty/b.xml', 'b')
     const root = drive.seed('ksef-drive')
     const failing = drive.seed('ksef-drive/2026/02.2026/_Koszty')
     failNext(drive, (method, url) => method === 'PATCH' && url.pathname === `/drive/v3/files/${failing}` && url.search === '')
+    const before = drive.paths()
+    let treeAtUnfile: string[] = []
+    const unfiled = vi.fn(async (names: string[]) => {
+      treeAtUnfile = drive.paths()
+      return names.length
+    })
 
-    await expect(removeCategoryFolders(TOKEN, root, '_Koszty')).rejects.toThrow('Drive API error: 500')
+    await expect(removeCategoryFolders(TOKEN, root, '_Koszty', unfiled)).rejects.toThrow('Drive API error: 500')
     await settle()
+
+    expect(unfiled.mock.calls[0][0].sort()).toEqual(['a.xml', 'b.xml'])
+    expect(treeAtUnfile).toEqual(before)
 
     expect(drive.paths()).toEqual(
       sorted([
@@ -343,8 +360,6 @@ async function twoKosztyFolders(): Promise<{ root: string; month: string }> {
   return { root, month }
 }
 
-// The state the bug tests below start from. Also asserted by a plain test: it.fails passes on any throw,
-// so a broken setup inside it.fails would hide there.
 function expectTwoKosztyFolders(): void {
   expect(drive.entriesAt('ksef-drive/2026/03.2026/_Koszty')).toHaveLength(2)
   expect(drive.textAt('ksef-drive/2026/03.2026/_Koszty/a.xml')).toBe('a')
@@ -373,7 +388,7 @@ describe('two same-named category folders in one month', () => {
   it('removeCategoryFolders trashes both folders and reports both files', async () => {
     const { root } = await twoKosztyFolders()
     expectTwoKosztyFolders()
-    const result = await removeCategoryFolders(TOKEN, root, '_Koszty')
+    const result = await removeCategoryFolders(TOKEN, root, '_Koszty', unfile)
     expect(result.files.sort()).toEqual(['a.xml', 'b.xml'])
     expect(drive.paths()).toEqual(sorted(['ksef-drive/', 'ksef-drive/2026/', 'ksef-drive/2026/03.2026/']))
   })

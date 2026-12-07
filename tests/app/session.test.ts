@@ -102,9 +102,19 @@ describe('logout', () => {
     await logout
     expect(reloads).toBe(1)
   })
+
+  it('forgets the picked archive folder', async () => {
+    const removed: string[] = []
+    vi.stubGlobal('localStorage', { ...englishStorage, removeItem: (key: string) => void removed.push(key) })
+
+    await session.logout()
+
+    expect(removed).toContain('ksef-drive-archive-folder')
+  })
 })
 
 const CREDENTIALS = { method: 'certificate' as const, nip: '1234567890', certPem: 'CERT-PEM-MARK', keyPem: 'KEY-PEM-MARK', keyPassword: 'PW-MARK' }
+const NEWER_CREDENTIALS = { ...CREDENTIALS, keyPem: 'KEY-PEM-NEWER' }
 const CREDENTIALS_FILE = 'ksef-drive/.config/ksef_credentials.json'
 const KSEF_TOKEN = { token: 'op-token', validUntil: '2030-01-01T00:00:00Z' }
 const GOOGLE_USER = { email: 'a@example.test', name: 'A' }
@@ -239,6 +249,89 @@ describe('overlapping KSeF auth calls', () => {
       expect(session.ksefSessionToken).toBe('session-2')
     }
   )
+})
+
+describe('discarding KSeF credentials', () => {
+  beforeEach(() => {
+    session.user = GOOGLE_USER
+    session.ksefCredentials = CREDENTIALS
+  })
+
+  // The discard deletes the credentials file by id, so a save that rewrote it during the delete would be trashed with it.
+  it('a save made while the discard deletes the credentials leaves the new credentials on Drive', async () => {
+    const credentialsId = drive.seed(CREDENTIALS_FILE, JSON.stringify(CREDENTIALS))
+    const real = drive.fetch
+    let release!: () => void
+    const trashHeld = new Promise<void>((resolve) => (release = resolve))
+    let polls = 0
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/auth/challenge')) return ok({ challenge: 'c', timestamp: '', timestampMs: 0 })
+      if (url.endsWith('/auth/xades-signature')) return ok({ referenceNumber: 'r', authenticationToken: KSEF_TOKEN })
+      if (url.endsWith('/auth/token/redeem')) return ok({ accessToken: KSEF_TOKEN, refreshToken: KSEF_TOKEN })
+      if (url.includes('/auth/')) {
+        return ok({ status: polls++ === 0 ? { code: 460, description: 'Certyfikat odwołany' } : { code: 200, description: 'OK' } })
+      }
+      if (init?.method === 'PATCH' && url.endsWith(`/files/${credentialsId}`)) await trashHeld
+      return real(input, init)
+    })
+
+    const discard = session.authenticateKsef(CREDENTIALS)
+    await pause()
+    const save = session.saveKsefCredentials(NEWER_CREDENTIALS)
+    await pause()
+    release()
+    await Promise.all([discard, save])
+
+    expect(drive.paths()).toContain(CREDENTIALS_FILE)
+    expect(JSON.parse(drive.textAt(CREDENTIALS_FILE))).toEqual(NEWER_CREDENTIALS)
+    expect(session.ksefCredentials).toEqual(NEWER_CREDENTIALS)
+  })
+
+  // The save is the newest attempt from the moment it starts, so an older attempt failing 460 while the save's write is in flight must not discard the file it wrote.
+  it('an older auth call failing 460 while a save is writing leaves the saved credentials on Drive', async () => {
+    drive.seed(CREDENTIALS_FILE, JSON.stringify(CREDENTIALS))
+    const real = drive.fetch
+    let releaseOlder!: () => void
+    const olderHeld = new Promise<void>((resolve) => (releaseOlder = resolve))
+    let releaseWrite!: () => void
+    const writeHeld = new Promise<void>((resolve) => (releaseWrite = resolve))
+    let challenges = 0
+    let polls = 0
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/auth/challenge')) {
+        if (++challenges === 1) await olderHeld
+        return ok({ challenge: 'c', timestamp: '', timestampMs: 0 })
+      }
+      if (url.endsWith('/auth/xades-signature')) return ok({ referenceNumber: 'r', authenticationToken: KSEF_TOKEN })
+      if (url.endsWith('/auth/token/redeem')) return ok({ accessToken: KSEF_TOKEN, refreshToken: KSEF_TOKEN })
+      if (url.includes('/auth/')) {
+        return ok({ status: polls++ === 0 ? { code: 460, description: 'Certyfikat odwołany' } : { code: 200, description: 'OK' } })
+      }
+      if (init?.method === 'PATCH' && url.includes('/upload/')) {
+        const response = await real(input, init)
+        await writeHeld
+        return response
+      }
+      return real(input, init)
+    })
+
+    const older = session.authenticateKsef(CREDENTIALS)
+    await pause()
+    const save = session.saveKsefCredentials(NEWER_CREDENTIALS)
+    await pause()
+    releaseOlder()
+    await older
+    await pause()
+    releaseWrite()
+    await save
+
+    expect(drive.paths()).toContain(CREDENTIALS_FILE)
+    expect(JSON.parse(drive.textAt(CREDENTIALS_FILE))).toEqual(NEWER_CREDENTIALS)
+    expect(session.ksefCredentials).toEqual(NEWER_CREDENTIALS)
+    expect(session.ksefError).toBeNull()
+  })
 })
 
 describe('stored session', () => {

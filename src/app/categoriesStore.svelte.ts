@@ -141,9 +141,10 @@ export class CategoriesStore {
       // The DB is read before anything is trashed: if it can't be, the filed
       // invoices can't be unfiled, so the folders stay.
       await invoicesDb.ensureLoaded()
-      const removal = await removeCategoryFolders(accessToken, rootFolderId, key)
-      const unfiled = await invoicesDb.unfile(removal.files.map(ksefNumberFromFilename))
-      this.lastRemoval = { name: key, folders: removal.folders, files: removal.files.length, unfiled }
+      const removal = await removeCategoryFolders(accessToken, rootFolderId, key, (filenames) =>
+        invoicesDb.unfile(filenames.map(ksefNumberFromFilename))
+      )
+      this.lastRemoval = { name: key, folders: removal.folders, files: removal.files.length, unfiled: removal.unfiled }
     })
   }
 }

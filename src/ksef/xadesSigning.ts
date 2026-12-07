@@ -182,7 +182,7 @@ export async function signXmlWithCertificate(xml: string, certificate: SigningCe
     // `undefined` and is only serialized when explicitly assigned. Without it
     // the enveloped reference is emitted without a URI attribute at all,
     // which KSeF's backend parses as a null reference ("Element wskazywany
-    // przez referencję 'null' nie został odnaleziony" / exceptionCode 9105).
+    // przez referencję 'null' nie został odnaleziony" / KSeF exception 9105).
     references: [{ uri: '', hash: 'SHA-256', transforms: ['enveloped'] }],
   })
 

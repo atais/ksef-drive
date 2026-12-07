@@ -10,20 +10,10 @@ export interface KsefRequest extends RequestInit {
 // Callers decide on `status`, never on the message text.
 export class KsefHttpError extends Error {
   readonly status: number
-  readonly exceptionCode: number | undefined
 
   constructor(status: number, body: string) {
     super(`KSEF ${status}${body ? ` - ${body}` : ''}`)
     this.status = status
-    this.exceptionCode = exceptionCodeOf(body)
-  }
-}
-
-function exceptionCodeOf(body: string): number | undefined {
-  try {
-    return JSON.parse(body).exception?.exceptionDetailList?.[0]?.exceptionCode
-  } catch {
-    return undefined
   }
 }
 

@@ -176,7 +176,7 @@ export async function ensureFolder(accessToken: string, name: string, parentId?:
 }
 
 // Oldest first; id breaks a tie, so every caller that sees the same copies returns the same one.
-function oldestFirst(a: DriveFile, b: DriveFile): number {
+export function oldestFirst(a: DriveFile, b: DriveFile): number {
   return (a.createdTime ?? '').localeCompare(b.createdTime ?? '') || a.id.localeCompare(b.id)
 }
 

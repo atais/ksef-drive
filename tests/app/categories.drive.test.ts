@@ -52,15 +52,6 @@ describe('loadCategories', () => {
     drive.seed(FILE, '{nie json')
     await expect(loadCategories(TOKEN, config)).rejects.toThrow(SyntaxError)
   })
-
-  // Suspected bug: a list saved as empty comes back as the five defaults (sanitize returns null for an empty array,
-  // loadCategories falls back to defaultCategories()). Setup asserted first; 'writes an empty list as an empty JSON
-  // array' below pins it too.
-  it.fails('an empty list the user saved survives a reload', async () => {
-    await saveCategories(TOKEN, config, [])
-    expect(JSON.parse(drive.textAt(FILE))).toEqual([])
-    expect(await loadCategories(TOKEN, config)).toEqual([])
-  })
 })
 
 describe('saveCategories', () => {

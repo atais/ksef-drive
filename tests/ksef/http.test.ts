@@ -91,15 +91,13 @@ describe('ksefFetchJson', () => {
 })
 
 describe('ksefFetch errors', () => {
-  // The error carries status and exceptionCode.
-  it('carries the HTTP status and the KSeF exception code when the body has one', async () => {
-    fetchMock.mockResolvedValueOnce(
-      new Response('{"exception":{"exceptionDetailList":[{"exceptionCode":9105,"exceptionDescription":"x"}]}}', {
-        status: 400,
-      })
-    )
+  it('carries the HTTP status and the body text, with no field parsed out of a KSeF JSON body', async () => {
+    const body = '{"exception":{"exceptionDetailList":[{"exceptionCode":9105,"exceptionDescription":"x"}]}}'
+    fetchMock.mockResolvedValueOnce(new Response(body, { status: 400 }))
     const { ksefFetch } = await loadHttp(false)
-    await expect(ksefFetch('/a')).rejects.toMatchObject({ status: 400, exceptionCode: 9105 })
+    const error = await ksefFetch('/a').catch((caught: unknown) => caught)
+    expect(error).toMatchObject({ status: 400, message: `KSEF 400 - ${body}` })
+    expect(error).not.toHaveProperty('exceptionCode')
   })
 
   it('keeps the status and the body text when the body has no KSeF exception', async () => {
