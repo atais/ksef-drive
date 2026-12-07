@@ -65,6 +65,7 @@ export async function loadInvoicesDb(accessToken: string, configFolderId: string
   return db
 }
 
+// ponytail: updatedAt is the client clock, so a slow device clock can stamp a move older than a stale copy. Upgrade: server time or a version counter.
 function keptBeats(kept: InvoiceDbEntry, keptYear: string | undefined, copy: InvoiceDbEntry, year: string): boolean {
   if (kept.updatedAt && copy.updatedAt && kept.updatedAt !== copy.updatedAt) return kept.updatedAt > copy.updatedAt
   if (Boolean(kept.updatedAt) !== Boolean(copy.updatedAt)) return Boolean(kept.updatedAt)

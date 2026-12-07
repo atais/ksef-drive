@@ -127,6 +127,7 @@ function indexOfBytes(hay: Bytes, needle: number[]): number {
   return -1
 }
 
+// ponytail: naive splitter on the fixed boundary; content containing "\r\n--<boundary>" would break it (driveApi uses one fixed boundary).
 function parseMultipart(bytes: Bytes, boundary: string): Part[] {
   const delimiter = encoder.encode(`--${boundary}`)
   const starts: number[] = []
@@ -323,6 +324,7 @@ export function createFakeDrive(token = 'test-token'): FakeDrive {
       kind: 'drive#fileList',
       incompleteSearch: false,
       files: matches.slice(0, pageSize).map(node => project(node, fields)),
+      // ponytail: no pageToken support. driveApi never sends one and drops nextPageToken.
       ...(matches.length > pageSize ? { nextPageToken: 'fake-next-page' } : {}),
     })
   }
