@@ -34,7 +34,7 @@ afterEach(() => {
   expect(drive.unsupported).toEqual([])
 })
 
-describe('categories store: edits need a loaded list (F1)', () => {
+describe('categories store: edits need a loaded list', () => {
   it('loads the saved list and saves an edit back', async () => {
     drive.seed(CATEGORIES, JSON.stringify([{ key: 'Nowa', kind: 'sold' }]))
     await categoriesStore.load(TOKEN, config)
@@ -45,7 +45,7 @@ describe('categories store: edits need a loaded list (F1)', () => {
     ])
   })
 
-  // The malformed file stands for a failed load. Before the fix the edit saved the defaults plus the new category over it.
+  // The malformed file stands for a failed load; the edit must not save the defaults plus the new category over it.
   it('an edit after a failed load writes nothing, and the page shows why', async () => {
     drive.seed(CATEGORIES, '{nie json')
     await categoriesStore.load(TOKEN, config)
@@ -70,7 +70,7 @@ describe('categories store: edits need a loaded list (F1)', () => {
   })
 })
 
-describe('categories store: removing a category (F11)', () => {
+describe('categories store: removing a category', () => {
   const CAT = 'ksef-drive/2026/03.2026/_Koszty'
 
   it('removes the folders and unfiles their invoices when the invoice DB reads', async () => {
@@ -82,8 +82,8 @@ describe('categories store: removing a category (F11)', () => {
     expect(categoriesStore.categories.map((category) => category.key)).not.toContain('_Koszty')
   })
 
-  // Before the fix: the folders were trashed first, then the DB load failed, leaving filed invoices pointing at
-  // nothing while the list still showed the category.
+  // The DB must load before the folders are trashed; otherwise a failed load leaves filed invoices pointing at
+  // nothing while the list still shows the category.
   it('trashes nothing when the invoice DB cannot be read, and keeps the category', async () => {
     drive.seed(`${CAT}/.K1.xml`, '<xml/>')
     drive.seed('ksef-drive/.config/invoices_db_2026.json', '{nie json')
@@ -95,7 +95,7 @@ describe('categories store: removing a category (F11)', () => {
   })
 })
 
-describe('categories store: removal report counts invoices (F6)', () => {
+describe('categories store: removal report counts invoices', () => {
   const CAT = 'ksef-drive/2026/03.2026/_Koszty'
 
   it('reports one unfiled invoice, not two, for an invoice with an XML and a PDF in the folder', async () => {
@@ -109,7 +109,7 @@ describe('categories store: removal report counts invoices (F6)', () => {
   })
 })
 
-describe('categories store: keeps one sold and one bought category (A1)', () => {
+describe('categories store: keeps one sold and one bought category', () => {
   const ONE_EACH = [
     { key: '_Sprzedaż', kind: 'sold' },
     { key: '_Koszty', kind: 'bought' },

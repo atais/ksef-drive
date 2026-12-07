@@ -58,8 +58,8 @@ describe('unfileEntries', () => {
     expect(db.A.accepted).toBe(true)
   })
 
-  // F6 (item 3 bug 8): K1.pdf and .K1.xml both name K1, so one invoice is listed twice; it is one invoice.
-  it('counts a duplicated key once (F6)', () => {
+  // K1.pdf and .K1.xml both name K1: one invoice, counted once.
+  it('counts a duplicated key once', () => {
     expect(unfileEntries(db, ['A', 'A']).unfiled).toBe(1)
   })
 })

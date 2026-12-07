@@ -45,7 +45,7 @@ export async function pickFolder(accessToken: string): Promise<DriveFile | null>
   if (!API_KEY) throw new Error('VITE_GOOGLE_API_KEY is not set')
   const picker = await loadPicker()
 
-  // Two tabs: My Drive, and Shared with me (where the other-owner folders are).
+  // Shared with me holds other owners' folders.
   const view = () => new picker.DocsView(picker.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true)
 
   return new Promise((resolve) => {

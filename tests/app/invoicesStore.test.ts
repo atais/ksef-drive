@@ -38,9 +38,9 @@ afterEach(() => {
   expect(drive.unsupported).toEqual([])
 })
 
-describe('invoices page: filing needs a loaded DB (F1)', () => {
-  // Before the fix: accept went on to the KSeF step and the Drive upload while the DB was reloading.
-  // Here the KSeF session is absent, so the failure text is the KSeF one, not the DB one.
+describe('invoices page: filing needs a loaded DB', () => {
+  // Accept must not reach the KSeF step or the Drive upload while the DB reloads. The KSeF session is absent here, so
+  // reaching that step would show the KSeF error, not the DB one.
   it('accepting while the DB reloads files nothing and says why', async () => {
     drive.seed(YEAR_2026, '{}')
     await invoicesDb.load()
@@ -63,8 +63,8 @@ function holdAll(): () => void {
   return release
 }
 
-describe('invoices page: "from" date (F4)', () => {
-  it('clearing "from" empties it and keeps "to": no range, so nothing to cap (M2)', () => {
+describe('invoices page: "from" date', () => {
+  it('clearing "from" empties it and keeps "to": no range, so nothing to cap', () => {
     const store = new InvoicesStore()
     store.to = '2026-03-01'
     expect(() => store.setFrom('')).not.toThrow()
@@ -83,7 +83,7 @@ describe('invoices page: "from" date (F4)', () => {
   })
 })
 
-describe('invoices page: unaccept, ignore and move need a loaded DB (F1)', () => {
+describe('invoices page: unaccept, ignore and move need a loaded DB', () => {
   // A filed invoice, so each action would otherwise reach Drive. The guard must refuse before any Drive call.
   const filed = {
     metadata: { ksefNumber: 'A' } as InvoiceMetadata,

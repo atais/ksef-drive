@@ -35,9 +35,8 @@ afterEach(() => {
   expect(drive.unsupported).toEqual([])
 })
 
-describe('files page: removing a file needs the invoice DB first (P1, F11)', () => {
-  // Before the fix: the PDF was deleted from Drive, then the filed entry's unfile hit the failed reload.
-  // The PDF was gone and the entry still read as accepted.
+describe('files page: removing a file needs the invoice DB first', () => {
+  // A failed DB reload must stop the delete; otherwise the PDF is gone and the entry still reads as accepted.
   it('removing a filed PDF while the DB reload fails keeps the PDF and shows the error', async () => {
     const pdfId = drive.seed(PDF, 'pdf')
     const entry = {

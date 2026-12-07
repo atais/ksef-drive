@@ -11,7 +11,7 @@ const TE_API_BASE = 'https://api-test.ksef.mf.gov.pl/v2'
 const NIP_WEIGHTS = [6, 5, 7, 2, 3, 4, 5, 6, 7]
 const DAY_MS = 86_400_000
 
-// KSeF open-api.json TNIP pattern: first digit 1-9, digits 2-3 not both 0.
+// KSeF TNIP schema pattern: first digit 1-9, digits 2-3 not both 0.
 const TNIP_PATTERN = /^[1-9]((\d[1-9])|([1-9]\d))\d{7}$/
 
 // Random NIP with a valid checksum (mod 11; a remainder of 10 has no NIP) that also matches

@@ -1,9 +1,3 @@
-// App-wide confirmation dialog.
-//
-// `confirmAction()` returns a promise that settles when the user answers, so a
-// destructive action can await the answer inline. A single dialog is mounted
-// once in App.svelte and driven from here; only one question can be open at a
-// time.
 export interface ConfirmRequest {
   title: string
   details?: string[]

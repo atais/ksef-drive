@@ -1,5 +1,3 @@
-// Date helpers shared across the app. Month buckets are the app's own filing
-// unit ("MM.YYYY"), used for both Drive folder names and DB entries.
 export const MONTH_KEY_PATTERN = /^(0[1-9]|1[0-2])\.(\d{4})$/
 
 export function isoDate(date: Date): string {
@@ -20,10 +18,8 @@ export function isoMonthsAgo(months: number): string {
 
 const MAX_RANGE_DAYS = 100
 
-// KSeF caps a single query's date range at 100 days, counted in UTC. Given a
-// "from" date, returns the latest "to" day (yyyy-mm-dd) that still fits. Sync
-// sends "from" as its start of day and "to" as its end of day (endOfDayUtc), so
-// start day plus 99 more keeps the span under 100 days.
+// KSeF caps a query's range at 100 days (UTC). Sync sends "from" at start of day and "to" at end of day
+// (endOfDayUtc), so from + 99 days is the latest "to" that fits.
 export function maxToDate(fromValue: string): string {
   const date = new Date(fromValue)
   if (Number.isNaN(date.getTime())) return ''

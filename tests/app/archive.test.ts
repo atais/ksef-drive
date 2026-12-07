@@ -271,10 +271,10 @@ describe('removeCategoryFolders', () => {
     expect(drive.paths()).toEqual(before)
   })
 
-  // M3, pinned current behaviour. Trashing runs in parallel (archive.ts:178-183), so one failed trash rejects
-  // the whole call: the other month's folder is already in the trash, and the caller gets no file names for it,
-  // so invoicesDb.unfile never runs for those invoices. Suspected bug S7.
-  it('one trash failing: the other month is trashed anyway and the caller gets only the rejection (S7)', async () => {
+  // Pinned, suspected bug: removeCategoryFolders trashes in parallel, so one failed trash rejects the whole call.
+  // The other month's folder is already trashed and the caller gets no file names, so invoicesDb.unfile never runs
+  // for those invoices.
+  it('one trash failing: the other month is trashed anyway and the caller gets only the rejection', async () => {
     drive.seed('ksef-drive/2026/01.2026/_Koszty/a.xml', 'a')
     drive.seed('ksef-drive/2026/02.2026/_Koszty/b.xml', 'b')
     const root = drive.seed('ksef-drive')
@@ -357,23 +357,20 @@ describe('two same-named category folders in one month', () => {
     expectTwoKosztyFolders()
   })
 
-  // S2: listMonthCategories used to keep only the last folder of each name.
-  it('listMonthCategories lists the files of both folders (S2)', async () => {
+  it('listMonthCategories lists the files of both folders', async () => {
     const { month } = await twoKosztyFolders()
     expectTwoKosztyFolders()
     const [section] = await listMonthCategories(TOKEN, month, [{ key: '_Koszty', kind: 'bought' }])
     expect(section.files.map((f) => f.name).sort()).toEqual(['a.xml', 'b.xml'])
   })
 
-  // S3: countCategoryFiles used to count only the first folder of each month.
-  it('countCategoryFiles counts the files of both folders (S3)', async () => {
+  it('countCategoryFiles counts the files of both folders', async () => {
     const { root } = await twoKosztyFolders()
     expectTwoKosztyFolders()
     expect(await countCategoryFiles(TOKEN, root, '_Koszty')).toBe(2)
   })
 
-  // S4: removeCategoryFolders used to trash only the first folder of each month.
-  it('removeCategoryFolders trashes both folders and reports both files (S4)', async () => {
+  it('removeCategoryFolders trashes both folders and reports both files', async () => {
     const { root } = await twoKosztyFolders()
     expectTwoKosztyFolders()
     const result = await removeCategoryFolders(TOKEN, root, '_Koszty')

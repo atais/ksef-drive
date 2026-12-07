@@ -72,14 +72,13 @@ describe('invoiceMonthKey', () => {
     expect(new Date(2026, 11, 1, 12).getTimezoneOffset()).toBe(300)
   })
 
-  // Owner decision (2026-12-06): the month comes from the issueDate string, not Date parsing.
-  // TZ stub needs the forks pool (vitest.config.ts); threads ignore it.
+  // The month comes from the issueDate string, not Date parsing. TZ stub needs the forks pool (vitest.config.ts).
   it('files a 1st-of-month invoice into its own month in a zone west of UTC', () => {
     vi.stubEnv('TZ', 'America/New_York')
     expect(invoiceMonthKey(invoice({ issueDate: '2026-12-01' }))).toBe('12.2026')
   })
 
-  // Owner decision (2026-12-06): an unparseable date falls back to the current UTC month.
+  // An unparseable date falls back to the current UTC month.
   it('falls back to the current UTC month, not the local one, for an unparseable date', () => {
     vi.stubEnv('TZ', 'America/New_York')
     vi.setSystemTime(new Date(Date.UTC(2026, 7, 1, 2)))

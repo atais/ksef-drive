@@ -1,9 +1,4 @@
-// The app's session: a Google Drive connection plus a KSeF connection, and
-// the bootstrap that gets from "signed out" to both being usable.
-//
-// This is the one place that knows both domains have to be brought up
-// together: KSeF credentials live in the archive's .config folder, so Drive
-// must be connected before KSeF can authenticate.
+// KSeF credentials live in the archive's .config folder, so Drive must be connected before KSeF can authenticate.
 import {
   fetchGoogleUserInfo,
   isRejectedToken,
@@ -113,10 +108,8 @@ export class Session {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
   }
 
-  // Resolves the archive root and its .config folder (both idempotent
-  // lookups), loads the category list, then kicks off the month-folder
-  // backfill without blocking on a dozen Drive round-trips. Categories have
-  // to be known first — they're what the backfill creates inside each month.
+  // Categories must load before the month-folder backfill (it creates them in each month). The backfill is not
+  // awaited, to skip a dozen Drive round-trips.
   private async openArchive(token: string): Promise<string> {
     let root = this.archiveFolder ?? (await ensureArchiveRoot(token))
     try {

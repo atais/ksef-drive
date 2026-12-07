@@ -54,7 +54,6 @@ export class InvoicesStore {
   dateType = $state<InvoiceQueryDateType>('Invoicing')
   from = $state(isoMonthsAgo(3))
   to = $state('')
-  // Latest "to" the picker may offer: the 100-day limit from "from".
   readonly maxTo = $derived(maxToDate(this.from))
   statusFilter = $state<StatusFilter>('pending')
 
@@ -66,7 +65,6 @@ export class InvoicesStore {
   private task = new TaskState()
 
   readonly loadingDb = $derived(invoicesDb.loading)
-  // Sync needs the DB it merges into; false while loading and after a failed load.
   readonly dbLoaded = $derived(invoicesDb.loaded)
   readonly error = $derived(this.task.error)
 
@@ -129,9 +127,8 @@ export class InvoicesStore {
     return { rootFolderId, monthKey, category: folder }
   }
 
-  // KSeF allows a 100-day range from "from". Cap "to" only when it runs past
-  // that (an empty "to" counts as today), so a shorter range is never widened.
-  // A cleared "from" has no range, so there is nothing to cap (maxToDate: '').
+  // Cap "to" only past the 100-day limit (empty "to" counts as today), so a shorter range is never widened.
+  // A cleared "from" has nothing to cap.
   setFrom(value: string) {
     this.from = value
     const cap = maxToDate(value)
@@ -142,9 +139,7 @@ export class InvoicesStore {
     return this.task.run(i18n.t('invoices.failedLoadDb'), () => invoicesDb.load())
   }
 
-  // Extends the local DB with invoices from KSeF for the selected date range,
-  // across every subject role. Never removes DB entries — the displayed list
-  // always reflects DB state, and existing filing decisions are preserved.
+  // Never removes DB entries; existing filing decisions are preserved.
   async sync() {
     this.syncing = true
     await this.task.run(i18n.t('invoices.failedSync'), async () => {

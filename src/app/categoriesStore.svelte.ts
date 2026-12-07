@@ -1,5 +1,3 @@
-// The live category list, shared by the Settings, Invoices and Files pages.
-//
 // Every mutation is Drive-first: the folders are created or removed before the
 // list is persisted, so a failed Drive write never leaves the saved list
 // describing a folder layout that doesn't exist.
@@ -79,9 +77,7 @@ export class CategoriesStore {
     })
   }
 
-  // How many files a removal would delete. The page asks before going ahead,
-  // since the deletion takes the files with the folders. A failure here is
-  // reported like any other: null means "couldn't tell", not "none".
+  // null means "couldn't tell", not "none".
   async countFiles(key: string): Promise<number | null> {
     const count = await this.task.run(i18n.t('categoriesStore.failedCount'), () => {
       const { accessToken, rootFolderId } = session.requireDrive()

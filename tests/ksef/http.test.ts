@@ -91,7 +91,7 @@ describe('ksefFetchJson', () => {
 })
 
 describe('ksefFetch errors', () => {
-  // Before the fix: a plain Error, so status and exceptionCode were not on it.
+  // The error carries status and exceptionCode.
   it('carries the HTTP status and the KSeF exception code when the body has one', async () => {
     fetchMock.mockResolvedValueOnce(
       new Response('{"exception":{"exceptionDetailList":[{"exceptionCode":9105,"exceptionDescription":"x"}]}}', {
@@ -109,7 +109,7 @@ describe('ksefFetch errors', () => {
   })
 })
 
-describe('ksefFetch timeout (F14)', () => {
+describe('ksefFetch timeout', () => {
   afterEach(() => vi.restoreAllMocks())
 
   const hang = (_input: RequestInfo | URL, init?: RequestInit) =>
@@ -118,8 +118,8 @@ describe('ksefFetch timeout (F14)', () => {
       signal?.addEventListener('abort', () => reject(signal.reason))
     })
 
-  // Before the fix: no signal, so the call waited forever and this test never settled. AbortSignal.timeout
-  // is stood in for by a controller (fake timers do not drive it); the test fires the timeout itself.
+  // The request needs a timeout signal, or it waits forever and this test never settles. AbortSignal.timeout is stood
+  // in for by a controller (fake timers do not drive it); the test fires the timeout itself.
   it('gives up on a KSeF request that never answers, after 30 s, with a clear error', async () => {
     const timeout = new AbortController()
     vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal)

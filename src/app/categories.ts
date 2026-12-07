@@ -45,10 +45,7 @@ export function kindForRole(role: 'seller' | 'buyer'): CategoryKind {
   return role === 'seller' ? 'sold' : 'bought'
 }
 
-// The category an invoice should file into: its own, if that category still
-// exists and still matches its role, otherwise the first of the right kind.
-// Categories can be renamed away or re-kinded under a filed invoice, so every
-// read has to be able to fall back.
+// Categories can be renamed or re-kinded under a filed invoice, so every read falls back to the first of the right kind.
 export function resolveCategory(categories: Category[], kind: CategoryKind, preferred?: string): string | null {
   const options = categoriesOfKind(categories, kind)
   if (preferred && options.some((category) => category.key === preferred)) return preferred

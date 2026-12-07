@@ -28,8 +28,8 @@ describe('queryFiles', () => {
     expect(qOf(drive.requests[0])).toBe("name='a.xml' and trashed=false")
   })
 
-  // B7: the Drive listing cap is a documented known limitation (README "Known Limitations"). Keep this failing test as its record.
-  it.fails('returns every match, not only the first page of 1000 (nextPageToken is dropped, driveApi.ts:66-77)', async () => {
+  // The Drive listing cap is a documented known limitation (README "Known Limitations"); this failing test is its record.
+  it.fails('returns every match, not only the first page of 1000 (nextPageToken is dropped)', async () => {
     for (let i = 0; i < 1001; i++) drive.seed(`big/f${i}.txt`, '')
     const files = await api.queryFiles(TOKEN, ['trashed=false'])
     expect(files).toHaveLength(1001)
@@ -115,7 +115,7 @@ describe('findFile', () => {
     expect(await api.findFile(TOKEN, ksef, 'x.json')).toBeNull()
   })
 
-  it('also matches a folder with that name, since there is no folder filter (driveApi.ts:83-86)', async () => {
+  it('also matches a folder with that name, since there is no folder filter (findFile)', async () => {
     const ksef = drive.seed('ksef')
     const folder = drive.seed('ksef/data')
     expect((await api.findFile(TOKEN, ksef, 'data'))?.id).toBe(folder)
@@ -151,7 +151,7 @@ describe('ensureFolder', () => {
   })
 })
 
-describe('ensureFolder under a parent (B3): one copy across tabs; copies are never merged or trashed', () => {
+describe('ensureFolder under a parent: one copy across tabs; copies are never merged or trashed', () => {
   async function otherTab(): Promise<typeof api> {
     vi.resetModules()
     return import('../../src/gdrive/driveApi')
@@ -348,8 +348,8 @@ describe('putTextFile', () => {
     expect(drive.textAt('ksef/data.json')).toBe('new')
   })
 
-  // S12: legacy duplicates. Every copy must carry the new bytes, or a later read of the stale one returns old data.
-  it('writes the new bytes to every same-named copy, not only the first (S12)', async () => {
+  // Legacy duplicates. Every copy must carry the new bytes, or a later read of the stale one returns old data.
+  it('writes the new bytes to every same-named copy, not only the first', async () => {
     const ksef = drive.seed('ksef')
     drive.seed('ksef/data.json', 'old 1')
     drive.seed('ksef/data.json', 'old 2')
@@ -398,7 +398,7 @@ describe('folderPath', () => {
     expect(await api.folderPath(TOKEN, id)).toBe('My Drive / ksef-drive / 2024 / 03')
   })
 
-  // B8/D: a request error throws, so no partial path is shown. The caller (session.svelte.ts) keeps archivePath ''
+  // A request error throws, so no partial path is shown. The caller (session.svelte.ts) keeps archivePath ''
   // and ArchiveLocation.svelte falls back to the folder name.
   it('throws when an ancestor cannot be read (404), instead of showing a partial path', async () => {
     const ksef = drive.seed('ksef-drive')
@@ -407,7 +407,7 @@ describe('folderPath', () => {
     await expect(api.folderPath(TOKEN, child)).rejects.toThrow('Drive API error: 404')
   })
 
-  it('starts with … when an ancestor has no parents in its metadata, e.g. a shared folder (driveApi.ts:272)', async () => {
+  it('starts with … when an ancestor has no parents in its metadata, e.g. a shared folder (folderPath)', async () => {
     const shared = drive.seed('shared-with-me')
     const child = drive.seed('shared-with-me/2024')
     drive.hideParents(shared)
@@ -419,14 +419,14 @@ describe('folderPath', () => {
     await expect(api.folderPath('wrong-token', id)).rejects.toThrow('Drive API error: 401')
   })
 
-  // B8/D: no depth marker. 25 levels, from the 20-level cap that used to cut the path.
+  // No depth marker: a 25-level path is returned in full.
   it('prints a 25-level path in full, with no depth marker', async () => {
     const names = Array.from({ length: 25 }, (_, i) => `level-${i + 1}`)
     const deepest = drive.seed(names.join('/'))
     expect(await api.folderPath(TOKEN, deepest)).toBe(['My Drive', ...names].join(' / '))
   })
 
-  // B8/D cycle guard: a folder moved into its own child makes b -> a -> b. The walk stops at the repeat, once each.
+  // Cycle guard: a folder moved into its own child makes b -> a -> b. The walk stops at the repeat, once each.
   it('ends a walk that comes back to a folder it has seen, once each, with no marker (cycle guard)', async () => {
     const a = drive.seed('a')
     const b = drive.seed('a/b')
@@ -443,8 +443,8 @@ describe('deleteFileByName', () => {
     expect(drive.paths()).toEqual(['ksef/'])
   })
 
-  // S10 / F5: a folder that holds the name twice (e.g. after a refile) loses both copies.
-  it('trashes every same-named copy in that folder, not only the first (S10)', async () => {
+  // A folder that holds the name twice (e.g. after a refile) loses both copies.
+  it('trashes every same-named copy in that folder, not only the first', async () => {
     const ksef = drive.seed('ksef')
     drive.seed('ksef/x.json', '1')
     drive.seed('ksef/x.json', '2')
@@ -517,10 +517,10 @@ describe('moveFileByName', () => {
     expect(drive.textAt('b/x.json')).toBe('from a')
   })
 
-  // M1: two moves of one name from different sources at once, onto a target that already holds an old copy. Both
+  // Two moves of one name from different sources at once, onto a target that already holds an old copy. Both
   // target listings wait until both have run, so each listing sees the target before either move lands. Both calls
   // trash the old copy; a copy one call lands must not be trashed by the other.
-  it('two moves of one name from different sources at once leave at least one copy (M1)', async () => {
+  it('two moves of one name from different sources at once leave at least one copy', async () => {
     const a = drive.seed('a')
     const c = drive.seed('c')
     const t = drive.seed('t')
@@ -541,7 +541,7 @@ describe('moveFileByName', () => {
     expect(drive.entriesAt('t/x.json').length).toBeGreaterThan(0)
   })
 
-  it('does not leave two same-named files when the target already has the name (F5)', async () => {
+  it('does not leave two same-named files when the target already has the name', async () => {
     const a = drive.seed('a')
     const b = drive.seed('b')
     drive.seed('a/x.json', 'from a')
@@ -636,7 +636,7 @@ describe('fake Drive', () => {
   })
 })
 
-describe('request timeout (F14)', () => {
+describe('request timeout', () => {
   // AbortSignal.timeout is stood in for by one controller per limit (fake timers do not drive it).
   // A test fires the limit it wants; fire() is a no-op when no request uses that limit.
   const timeouts = new Map<number, AbortController>()

@@ -92,7 +92,7 @@ const target = (monthKey: string, category: string): FilingTarget => ({ rootFold
 const filesIn = (folderPath: string) => drive.paths().filter(p => !p.endsWith('/') && p.startsWith(`${folderPath}/`))
 
 // The same invoice filed under both categories, as a second accept leaves it when the first accept's
-// invoicesDb.save failed (invoicesStore.svelte.ts:185-191): the pending entry has no record of the first copy.
+// invoicesDb.save failed (InvoicesStore accept: fileInvoice, then invoicesDb.save): the pending entry has no record of the first copy.
 async function filedInKosztyAndSprzedaz(): Promise<void> {
   await filing.fileInvoice(TOKEN, SESSION, 'K1', target(MONTH, KOSZTY))
   await filing.fileInvoice(TOKEN, SESSION, 'K1', target(MONTH, SPRZEDAZ))
@@ -218,7 +218,7 @@ describe('unfileInvoice', () => {
     expect(filesIn(KOS)).toEqual([`${KOS}/.K2.xml`, `${KOS}/K2.pdf`])
   })
 
-  // Side effect, pinned: resolveFilingFolder (invoiceFiling.ts:39) runs ensureCategoryFolder (archive.ts:75), which creates the folders.
+  // Side effect, pinned: resolveFilingFolder runs ensureCategoryFolder, which creates the folders.
   it('unfiling into a month with no folder creates the folders and no files', async () => {
     await filing.unfileInvoice(TOKEN, 'K1', target('05.2026', KOSZTY))
 
@@ -305,8 +305,8 @@ describe('refileInvoice', () => {
     )
   })
 
-  // F5 (item 5 bug 2): the target already holds both copies; the refile leaves one of each, not two.
-  it('refile into a category that already holds the copies leaves one copy of each there, not two (item 5 bug 2)', async () => {
+  // The target already holds both copies; the refile leaves one of each, not two.
+  it('refile into a category that already holds the copies leaves one copy of each there, not two', async () => {
     await filedInKosztyAndSprzedaz()
 
     await filing.refileInvoice(TOKEN, 'K1', target(MONTH, SPRZEDAZ), target(MONTH, KOSZTY))
@@ -316,8 +316,8 @@ describe('refileInvoice', () => {
     expect(filesIn(SPR)).toEqual([])
   })
 
-  // F5 / S10: after that refile, unfile removes every copy in the category.
-  it('unfile removes every XML and PDF copy from its folder, not just the first (S10)', async () => {
+  // After that refile, unfile removes every copy in the category.
+  it('unfile removes every XML and PDF copy from its folder, not just the first', async () => {
     await filedInKosztyAndSprzedaz()
     await filing.refileInvoice(TOKEN, 'K1', target(MONTH, SPRZEDAZ), target(MONTH, KOSZTY))
 

@@ -1,7 +1,3 @@
-// Shared state for the invoice preview modal, which shows the PDF
-// visualisation. Where the PDF comes from depends on the page: pending
-// invoices are rendered from KSeF's XML, filed ones are read from Drive. The
-// caller hands over the loader, so pages never touch session tokens.
 import { downloadFileBlob } from '../gdrive/driveApi'
 import { downloadInvoiceXml } from '../ksef/invoiceApi'
 import { renderInvoicePdf } from '../ksef/invoicePdf'

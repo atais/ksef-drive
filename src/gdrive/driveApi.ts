@@ -180,9 +180,7 @@ function oldestFirst(a: DriveFile, b: DriveFile): number {
   return (a.createdTime ?? '').localeCompare(b.createdTime ?? '') || a.id.localeCompare(b.id)
 }
 
-// Writes a file (text or binary) into a folder, replacing any existing file of
-// the same name. Drive happily keeps same-named siblings, so an explicit lookup is the
-// only way to get overwrite semantics.
+// Drive keeps same-named siblings, so an explicit lookup is the only way to overwrite.
 export async function putTextFile(
   accessToken: string,
   folderId: string,

@@ -13,8 +13,7 @@ export interface InvoiceDbEntry {
 
 export type InvoicesDb = Record<string, InvoiceDbEntry>
 
-// Stamps each entry that differs from its copy in `prev` with `now`. An unchanged entry keeps its copy, stamp included.
-// A key-order difference counts as a change: that only refreshes the stamp.
+// A key-order difference counts as a change; it only refreshes the stamp.
 export function stampChanged(db: InvoicesDb, prev: InvoicesDb, now: string): InvoicesDb {
   return Object.fromEntries(
     Object.entries(db).map(([ksefNumber, entry]) => {
@@ -25,9 +24,7 @@ export function stampChanged(db: InvoicesDb, prev: InvoicesDb, now: string): Inv
   )
 }
 
-// Returns the entry as it looks once its XML is no longer on Drive. Both
-// flags travel together: `category` only means something while the file is
-// filed, so leaving it set would name a folder holding nothing.
+// `category` only means something while the entry is filed; leaving it set would name a folder holding nothing.
 export function unfiledEntry(entry: InvoiceDbEntry): InvoiceDbEntry {
   return { ...entry, accepted: false, category: null }
 }
@@ -83,9 +80,7 @@ export async function loadInvoicesDb(accessToken: string, configFolderId: string
 // ponytail: updatedAt is the client clock, so a slow device clock can stamp a move older than a stale copy. Upgrade: server time or a version counter.
 function keptBeats(kept: InvoiceDbEntry, keptYear: string | undefined, copy: InvoiceDbEntry, year: string): boolean {
   if (kept.updatedAt && copy.updatedAt && kept.updatedAt !== copy.updatedAt) return kept.updatedAt > copy.updatedAt
-  // Exactly one stamp: that copy is a change made after this version, so it wins.
   if (Boolean(kept.updatedAt) !== Boolean(copy.updatedAt)) return Boolean(kept.updatedAt)
-  // Skip this copy only when it is the wrong year and the kept copy is the right one.
   return yearOf(copy) !== year && yearOf(kept) === keptYear
 }
 
@@ -116,7 +111,6 @@ export async function saveInvoicesDb(
   }
 }
 
-// Writes one year file: the entries of `db` filed in `year`, plus the `kept` copies filed in it.
 // A key is never in both (kept copies differ in year from their db entry), so no copy is dropped.
 async function writeYear(
   accessToken: string,

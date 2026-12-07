@@ -7,12 +7,6 @@
 //         _Sprzedaz/            sales invoices     \
 //         _Koszty/              cost invoices       > one folder per category
 //         Wyciagi/              bank statements    /
-//
-// The category folders are whatever categories.ts says they are — this module
-// only knows that each one is a subfolder of every month.
-//
-// This is app knowledge, not Drive knowledge, so it lives here rather than in
-// gdrive/ — that layer only understands files and folders.
 import {
   deleteFile,
   ensureFolder,
@@ -130,8 +124,7 @@ export async function createCategoryFolders(
   await Promise.all(months.map((month) => ensureFolder(accessToken, categoryName, month.id)))
 }
 
-// Every folder of a category, in every month. A month can hold more than one folder of the same name
-// (two tabs racing), and they all count as the one category.
+// A month can hold several same-named folders (two tabs racing); all count as one category.
 async function findCategoryFolders(
   accessToken: string,
   rootFolderId: string,
@@ -166,8 +159,7 @@ export interface CategoryRemoval {
   files: string[]
 }
 
-// Removes a category's folder from every month, contents and all. Drive
-// deletes a folder's descendants along with it.
+// Drive removes a folder's descendants with it.
 export async function removeCategoryFolders(
   accessToken: string,
   rootFolderId: string,
@@ -191,11 +183,8 @@ export interface CategorySection {
   files: DriveFile[]
 }
 
-// Lists the files in each category subfolder of a month, in category order. A
-// missing subfolder yields an empty section rather than being dropped, so the
-// page layout stays stable. Folders that aren't configured categories (an older
-// archive's own layout, say) follow as plain "other" sections, so nothing
-// sitting in a month is hidden.
+// A missing subfolder still gives an empty section (stable page). Folders that aren't configured
+// categories (older layout) follow as "other" sections, so nothing in a month is hidden.
 export function listMonthCategories(
   accessToken: string,
   monthFolderId: string,

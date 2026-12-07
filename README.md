@@ -41,7 +41,7 @@ Svelte app integrating [KSeF](https://www.podatki.gov.pl/ksef/) (Polish e-invoic
    ```bash
    KSEF_ENV=test npm run dev
    ```
-   `/api/ksef` then proxies to the KSeF test environment (TE) instead of production. Set the variable on the command line: `vite.config.ts:32` reads it from the process environment.
+   `/api/ksef` then proxies to the KSeF test environment (TE) instead of production. Set the variable on the command line: `vite.config.ts` reads it from the process environment.
 
 ### Build & Preview
 
@@ -71,7 +71,7 @@ Tests live in `tests/`, mirroring `src/` (`tests/app`, `tests/ksef`, `tests/gdri
 - Any other endpoint, method or `q` clause throws, naming it, so a test cannot pass on an unmodelled call.
 - Refused: `pageToken`, `orderBy`, permissions, export, resumable upload, multi-parent moves.
 - Not checked against live Drive: listing order (creation order here), exact-case name matching, trashed folders hiding their children, listings showing writes at once.
-- Known gap: `queryFiles` (`src/gdrive/driveApi.ts:65-76`) asks for one page of up to 1000 entries and does not read `nextPageToken`. The one test for it is marked expected to fail.
+- Known gap: `queryFiles` (`src/gdrive/driveApi.ts`) asks for one page of up to 1000 entries and does not read `nextPageToken`. The one test for it is marked expected to fail.
 
 **Live TE check (`npm run test:ksef`)**
 - Runs with `--mode ksef`, which also loads `tests/support/setupKsefLive.ts` (registers the xadesjs Node engine). Offline runs do not load it.
@@ -150,5 +150,5 @@ Components read state from `app/` singletons (`session`, `navigation`, `categori
 - Single-page app, no routing library (sidebar navigation)
 - Client-side OAuth only (no backend service)
 - KSeF requires Polish tax ID + credentials
-- Drive folder listings return at most 1000 entries: `queryFiles` (`src/gdrive/driveApi.ts:66-77`) reads one page and does not follow `nextPageToken`. The expected-to-fail test in `driveApi.test.ts` records it.
+- Drive folder listings return at most 1000 entries: `queryFiles` (`src/gdrive/driveApi.ts`) reads one page and does not follow `nextPageToken`. The expected-to-fail test in `driveApi.test.ts` records it.
 - When Drive already holds two same-named `.config`, year or month folders, the app uses the oldest one.

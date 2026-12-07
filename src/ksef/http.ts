@@ -1,6 +1,4 @@
-// Shared transport for the KSeF v2 API. In dev the requests go through the
-// Vite proxy to dodge CORS; in production KSeF's API sends no CORS headers,
-// so requests go through a Cloudflare Worker proxy instead (see worker/).
+// KSeF's API sends no CORS headers: dev requests go through the Vite proxy, production through a Cloudflare Worker (worker/).
 const KSEF_API = import.meta.env.DEV ? '/api/ksef' : import.meta.env.VITE_KSEF_API_BASE
 
 export interface KsefRequest extends RequestInit {
@@ -9,7 +7,7 @@ export interface KsefRequest extends RequestInit {
   token?: string
 }
 
-// A failed KSeF call. Callers decide on `status`, never on the message text.
+// Callers decide on `status`, never on the message text.
 export class KsefHttpError extends Error {
   readonly status: number
   readonly exceptionCode: number | undefined

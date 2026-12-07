@@ -1,8 +1,4 @@
-// XAdES-BES enveloped signing with a PEM certificate + private key.
-//
-// Nothing here is KSeF-specific: it takes an XML document and a keypair and
-// returns the signed document. Everything runs client-side — the private key
-// never leaves the browser.
+// Everything runs client-side: the private key never leaves the browser.
 //
 // Keys are turned into JWKs and imported straight into WebCrypto rather than
 // round-tripped through PKCS#8 DER, which avoids ASN.1 (re)encoding bugs that
@@ -107,9 +103,7 @@ function rsaPrivateKeyToJwk(rsaPrivateKey: forge.pki.rsa.PrivateKey): SigningKey
   }
 }
 
-// Reads a (decrypted) PKCS#8 PrivateKeyInfo ASN.1 structure and builds signing
-// key material for whichever algorithm it actually contains — RSA or EC. KSeF
-// accepts XAdES signatures made with either, so we can't assume RSA.
+// KSeF accepts XAdES signatures made with RSA or EC, so don't assume RSA.
 function privateKeyInfoToSigningMaterial(privateKeyInfo: forge.asn1.Asn1): SigningKeyMaterial {
   const seq = privateKeyInfo.value as forge.asn1.Asn1[]
   const algorithmIdSeq = seq[1].value as forge.asn1.Asn1[]

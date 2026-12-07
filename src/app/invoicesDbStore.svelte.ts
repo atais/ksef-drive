@@ -1,9 +1,4 @@
-// The one in-memory copy of the invoice DB.
-//
-// Both pages act on the same entries — Invoices files and unfiles them, Files
-// deletes their XML off Drive, and removing a category unfiles a batch — so
-// they share this store rather than each loading and writing the JSON behind
-// the others' backs.
+// Invoices, Files and category removal act on the same entries, so they share one loader and writer.
 import { loadInvoicesDb, saveInvoicesDb, stampChanged, unfileEntries, unfiledEntry, yearOf, type InvoiceDbEntry, type InvoicesDb } from './invoicesDb'
 import { ksefNumberFromFilename } from './invoiceFiling'
 import { i18n } from './i18n.svelte'
@@ -106,9 +101,7 @@ export class InvoicesDbStore {
     return this.persist({ ...this.entries, [entry.metadata.ksefNumber]: entry }, [yearOf(entry)])
   }
 
-  // Wholesale replacement, for a sync that has merged fresh KSeF metadata
-  // into every entry at once. An entry that moves to another year drops out of
-  // its old year's file too (saveInvoicesDb).
+  // An entry that moves to another year drops out of its old year's file too (saveInvoicesDb).
   replaceAll(next: InvoicesDb): Promise<void> {
     return this.persist(next, Object.values(next).map(yearOf))
   }
