@@ -24,7 +24,8 @@
         id="from"
         type="date"
         value={store.from}
-        oninput={(e) => store.setFrom((e.target as HTMLInputElement).value)}
+        oninput={(e) => (store.from = (e.target as HTMLInputElement).value)}
+        onblur={(e) => store.setFrom((e.target as HTMLInputElement).value)}
         class="px-3 py-2 text-sm rounded-lg border border-gray-300 bg-white text-gray-900"
       />
     </div>
@@ -37,6 +38,13 @@
         max={store.maxTo}
         value={store.to}
         oninput={(e) => (store.to = (e.target as HTMLInputElement).value)}
+        onblur={(e) => {
+          const input = e.target as HTMLInputElement
+          // Clamp on blur: an input event fires for every intermediate date while a year is typed.
+          store.setTo(input.value)
+          // Svelte skips the DOM update when the state string is unchanged, so a clamped value is written back here.
+          input.value = store.to
+        }}
         class="px-3 py-2 text-sm rounded-lg border border-gray-300 bg-white text-gray-900"
       />
     </div>

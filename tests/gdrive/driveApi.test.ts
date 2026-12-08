@@ -679,6 +679,15 @@ describe('request timeout', () => {
     expect(AbortSignal.timeout).toHaveBeenCalledWith(60_000)
   })
 
+  it('gives up on a download that never answers, after 60 s', async () => {
+    stubTimeouts()
+    vi.stubGlobal('fetch', hang)
+    const failed = expect(api.downloadFileBlob(TOKEN, 'file')).rejects.toThrow('Drive request timed out after 60 s')
+    expect(AbortSignal.timeout).toHaveBeenCalledWith(60_000)
+    fire(60_000)
+    await failed
+  })
+
   it('does not cut a user-file upload short at 60 s', async () => {
     vi.stubGlobal('fetch', hang)
     await expectUploadNotCutAt60s(() =>

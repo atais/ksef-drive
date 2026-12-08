@@ -4,6 +4,7 @@ import { createFakeDrive, type FakeDrive } from '../support/fakeDrive'
 import { englishStorage } from '../support/helpers'
 import type { InvoiceDbEntry } from '../../src/app/invoicesDb'
 import type { InvoiceRow } from '../../src/app/invoicesStore.svelte'
+import { isoDate, isoMonthsAgo } from '../../src/app/dates'
 
 const TOKEN = 'test-token'
 const YEAR_2026 = 'ksef-drive/.config/invoices_db_2026.json'
@@ -78,6 +79,74 @@ describe('invoices page: "from" date', () => {
     expect(store.from).toBe('2026-01-01')
     expect(store.to).toBe('2026-04-10')
     expect(store.maxTo).toBe('2026-04-10')
+  })
+
+  it('a "from" that puts today past the cap also caps an empty "to"', () => {
+    const store = new InvoicesStore()
+    store.setFrom('2020-01-01')
+    expect(store.to).toBe('2020-04-09')
+  })
+
+  it('moving "from" past "to" raises "to" to the new "from"', () => {
+    const store = new InvoicesStore()
+    store.setFrom('2026-01-01')
+    store.to = '2026-02-01'
+    store.setFrom('2026-03-01')
+    expect(store.to).toBe('2026-03-01')
+  })
+
+  it('a typed "to" past the 100-day cap is capped', () => {
+    const store = new InvoicesStore()
+    store.setFrom('2026-01-01')
+    store.setTo('2026-12-31')
+    expect(store.to).toBe('2026-04-10')
+  })
+
+  it('a typed "to" before "from" is raised to "from"', () => {
+    const store = new InvoicesStore()
+    store.setFrom('2026-01-01')
+    store.setTo('2025-06-01')
+    expect(store.to).toBe('2026-01-01')
+  })
+
+  it('a typed "to" inside the range is kept, and an empty "to" stays empty while today is in range', () => {
+    const store = new InvoicesStore()
+    store.setFrom(isoMonthsAgo(1))
+    store.setTo(isoDate(new Date()))
+    expect(store.to).toBe(isoDate(new Date()))
+    store.setTo('')
+    expect(store.to).toBe('')
+  })
+})
+
+describe('invoices page: "to" while typing and syncing', () => {
+  it('a "to" assigned directly while typing is kept as typed until it is left', () => {
+    const store = new InvoicesStore()
+    store.setFrom('2026-01-01')
+    store.to = '0020-01-01'
+    expect(store.to).toBe('0020-01-01')
+  })
+
+  it('a "to" typed past the cap and not yet left is capped in the sync query', async () => {
+    drive.seed(YEAR_2026, '{}')
+    await invoicesDb.load()
+    session.ksefSessionToken = 'ksef-session'
+    const queries: string[] = []
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).includes('/invoices/query/metadata')) return drive.fetch(input, init)
+      queries.push(String(init?.body))
+      return Promise.resolve(
+        new Response(JSON.stringify({ hasMore: false, isTruncated: false, permanentStorageHwmDate: null, invoices: [] }))
+      )
+    })
+    const store = new InvoicesStore()
+    store.setFrom('2026-01-01')
+    store.to = '2026-12-31'
+    await store.sync()
+    expect(queries).toHaveLength(4)
+    for (const query of queries) {
+      expect(JSON.parse(query).dateRange.to).toBe('2026-04-10T23:59:59.999Z')
+    }
   })
 })
 

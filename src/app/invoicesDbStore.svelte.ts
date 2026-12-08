@@ -3,6 +3,10 @@ import { ksefNumberFromFilename } from './invoiceFiling'
 import { i18n } from './i18n.svelte'
 import { session } from './session.svelte'
 
+function warnBeforeUnload(event: BeforeUnloadEvent) {
+  event.preventDefault()
+}
+
 export class InvoicesDbStore {
   entries = $state<InvoicesDb>({})
   loading = $state(false)
@@ -11,6 +15,7 @@ export class InvoicesDbStore {
   private dirty = new Set<string>()
   private saved: InvoicesDb = {}
   private queue: Promise<void> = Promise.resolve()
+  private pendingWrites = 0
   private inFlight: Promise<void> | null = null
 
   get(ksefNumber: string): InvoiceDbEntry | undefined {
@@ -71,7 +76,11 @@ export class InvoicesDbStore {
         throw error
       }
     })
-    this.queue = write.catch(() => {})
+    this.pendingWrites++
+    if (this.pendingWrites === 1) addEventListener('beforeunload', warnBeforeUnload)
+    this.queue = write.catch(() => {}).finally(() => {
+      if (--this.pendingWrites === 0) removeEventListener('beforeunload', warnBeforeUnload)
+    })
     return write
   }
 

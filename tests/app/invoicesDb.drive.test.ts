@@ -30,7 +30,6 @@ async function seedA2026(): Promise<void> {
   await saveInvoicesDb(TOKEN, config, { A: entry('A', '03.2026') }, ['2026', '2025'])
 }
 
-// Checked by a plain test too: it.fails passes on any throw, so a broken setup inside it.fails would hide there.
 function expectSeedA2026(): void {
   expect(keysIn(2026)).toEqual(['A'])
   expect(keysIn(2025)).toEqual([])

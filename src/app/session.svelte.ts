@@ -186,9 +186,13 @@ export class Session {
   }
 
   // A fresh page holds nothing of this account, so loads and reads still in flight cannot reach the next account.
-  // Invoice DB writes already queued are let finish first: the reload would abort them and their filing would be lost.
+  // Invoice DB writes queued before or while this waits are let finish first: the reload would abort them and their filing would be lost.
   async logout() {
-    await invoicesDb.idle()
+    let settled: Promise<void>
+    do {
+      settled = invoicesDb.idle()
+      await settled
+    } while (settled !== invoicesDb.idle())
     sessionStorage.removeItem(STORAGE_KEY)
     localStorage.removeItem(ARCHIVE_FOLDER_KEY)
     this.user = null

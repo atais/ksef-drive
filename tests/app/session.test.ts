@@ -99,6 +99,39 @@ describe('logout', () => {
     expect(reloads).toBe(1)
   })
 
+  it('reloads only after a write queued once logout had begun has settled', async () => {
+    drive.seed(YEAR_2026, '{}')
+    await invoicesDb.load()
+    let writtenAtReload: string[] = []
+    vi.stubGlobal('location', {
+      reload: () => {
+        reloads++
+        writtenAtReload = Object.keys(JSON.parse(drive.textAt(YEAR_2026)))
+      },
+    })
+    const release = holdFirstUpload()
+    const first = invoicesDb.save(entry('A'))
+    await pause()
+    const logout = session.logout()
+    const second = invoicesDb.save(entry('B'))
+    await pause()
+    release()
+    await Promise.all([first, second, logout])
+    expect(reloads).toBe(1)
+    expect(writtenAtReload).toEqual(['A', 'B'])
+  })
+
+  it('does not revoke the Google grant, and drops the stored token', async () => {
+    const revoke = vi.fn()
+    vi.stubGlobal('window', Object.assign(new EventTarget(), { google: { accounts: { oauth2: { revoke } } } }))
+    sessionStorage.setItem('gdrive_session', JSON.stringify({ accessToken: TOKEN }))
+
+    await session.logout()
+
+    expect(revoke).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem('gdrive_session')).toBeNull()
+  })
+
   it('forgets the picked archive folder', async () => {
     const removed: string[] = []
     vi.stubGlobal('localStorage', { ...englishStorage, removeItem: (key: string) => void removed.push(key) })
@@ -142,6 +175,12 @@ describe('KSeF auth failure', () => {
     ['a 401 on the poll (operation token)', { poll: new Response('unauthorized', { status: 401 }) }, false],
     ['a 503 whose body contains 401', { challenge: new Response('{"serviceCode":"A401B"}', { status: 503 }) }, false],
     ['a permission error (status 415)', { poll: ok({ status: { code: 415, description: 'Brak przypisanych uprawnień' } }) }, false],
+    ['a revoked user authorization (status 425)', { poll: ok({ status: { code: 425, description: 'Autoryzacja odwołana' } }) }, false],
+    ['a bad token (status 450)', { poll: ok({ status: { code: 450, description: 'Nieprawidłowy token' } }) }, false],
+    ['a deceased person method (status 470)', { poll: ok({ status: { code: 470, description: 'Metoda osoby zmarłej' } }) }, false],
+    ['a blocked subject (status 480)', { poll: ok({ status: { code: 480, description: 'Zablokowany' } }) }, false],
+    ['a server error (status 500)', { poll: ok({ status: { code: 500, description: 'Błąd serwera' } }) }, false],
+    ['an unexpected status (status 550)', { poll: ok({ status: { code: 550, description: 'Nieoczekiwany błąd' } }) }, false],
   ])('after %s the stored credentials are discarded: %s', async (_, answers, discarded) => {
     stubNetwork(answers)
 

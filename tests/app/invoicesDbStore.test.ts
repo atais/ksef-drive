@@ -77,6 +77,18 @@ function holdFirstUpload(failId?: string): () => void {
   return release
 }
 
+describe('invoicesDb store: idle()', () => {
+  // session.logout() loops until idle() returns the promise it just awaited.
+  it('returns the same promise until a write is queued, then a new one', async () => {
+    await invoicesDb.load()
+    const before = invoicesDb.idle()
+    expect(invoicesDb.idle()).toBe(before)
+    const save = invoicesDb.save(entry('A', '03.2026'))
+    expect(invoicesDb.idle()).not.toBe(before)
+    await save
+  })
+})
+
 describe('invoicesDb store: concurrent saves', () => {
   it('two overlapping saves of one year leave both entries on Drive', async () => {
     drive.seed(YEAR_2026, '{}')
@@ -425,5 +437,37 @@ describe('invoicesDb store: overlapping loads', () => {
     release()
     await loading
     expect(drive.textAt(YEAR_2026)).toBe('{}')
+  })
+})
+
+describe('invoices DB store: tab close while a write is pending', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('asks the browser to confirm closing the tab while a write is pending, and stops asking once the writes settle', async () => {
+    drive.seed(YEAR_2026, '{}')
+    await invoicesDb.load()
+    const added = vi.spyOn(globalThis, 'addEventListener')
+    const removed = vi.spyOn(globalThis, 'removeEventListener')
+    const release = holdFirstUpload()
+    const first = invoicesDb.save(entry('A', '03.2026'))
+    const second = invoicesDb.save(entry('B', '03.2026'))
+    const closingWhilePending = new Event('beforeunload', { cancelable: true })
+    globalThis.dispatchEvent(closingWhilePending)
+    expect(closingWhilePending.defaultPrevented).toBe(true)
+
+    release()
+    await first
+    const closingAfterFirst = new Event('beforeunload', { cancelable: true })
+    globalThis.dispatchEvent(closingAfterFirst)
+    expect(closingAfterFirst.defaultPrevented).toBe(true)
+
+    await second
+    const closingWhenIdle = new Event('beforeunload', { cancelable: true })
+    globalThis.dispatchEvent(closingWhenIdle)
+    expect(closingWhenIdle.defaultPrevented).toBe(false)
+    expect(added).toHaveBeenCalledWith('beforeunload', expect.any(Function))
+    expect(removed).toHaveBeenCalledWith('beforeunload', added.mock.calls[0][1])
   })
 })

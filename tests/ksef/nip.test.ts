@@ -16,6 +16,10 @@ describe('nip', () => {
     expect(isValidNip('123')).toBe(false)
   })
 
+  it('isValidNip checks the shape only: a ten-digit NIP with a wrong checksum is accepted', () => {
+    expect(isValidNip('1234567890')).toBe(true)
+  })
+
   it('isValidNip rejects wrong lengths, letters and empty input', () => {
     expect(isValidNip('123456789')).toBe(false)
     expect(isValidNip('12345678901')).toBe(false)

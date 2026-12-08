@@ -119,8 +119,19 @@ export class InvoicesStore {
 
   setFrom(value: string) {
     this.from = value
-    const cap = maxToDate(value)
-    if (cap && (this.to || isoDate(new Date())) > cap) this.to = cap
+    this.to = this.clampTo(this.to)
+  }
+
+  setTo(value: string) {
+    this.to = this.clampTo(value)
+  }
+
+  private clampTo(value: string): string {
+    if (!this.maxTo) return value
+    const effective = value || isoDate(new Date())
+    if (effective > this.maxTo) return this.maxTo
+    if (effective < this.from) return this.from
+    return value
   }
 
   load() {
@@ -128,6 +139,8 @@ export class InvoicesStore {
   }
 
   async sync() {
+    // The "to" input clamps on blur; a sync can start before that blur, so the range is clamped here too.
+    this.to = this.clampTo(this.to)
     this.syncing = true
     await this.task.run(i18n.t('invoices.failedSync'), async () => {
       const sessionToken = session.requireKsefSession()
