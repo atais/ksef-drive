@@ -7,7 +7,6 @@
   import { i18n } from './app/i18n.svelte'
 
   $effect(() => {
-    // Re-read the tree whenever the Drive connection changes.
     void session.accessToken
     void session.rootFolderId
     void archiveSettings.completionName

@@ -3,8 +3,6 @@
 
   interface Props {
     label?: string
-    // `page` fills the area it sits in with a centred spinner over its label;
-    // `inline` is the small one that goes inside a button, before its text.
     variant?: 'page' | 'inline'
   }
 

@@ -1,7 +1,3 @@
-// Thin wrapper around Google Identity Services' token client (implicit flow),
-// plus the userinfo lookup that tells us who a token belongs to and whether
-// it is still good.
-
 const USERINFO_URL = 'https://www.googleapis.com/oauth2/v2/userinfo'
 
 declare global {
@@ -13,6 +9,8 @@ declare global {
             client_id: string
             scope: string
             callback: (response: { access_token: string; error?: string }) => void
+            // Popup closed or blocked: GIS reports it here, not through callback.
+            error_callback?: (error: { type: string }) => void
           }) => { requestAccessToken: () => void }
         }
       }
@@ -53,6 +51,7 @@ export async function requestGoogleAccessToken(clientId: string, scope: string):
         }
         resolve(response.access_token)
       },
+      error_callback: (error) => reject(new Error(`Google login failed: ${error.type}`)),
     })
     client.requestAccessToken()
   })
@@ -63,9 +62,6 @@ export interface GoogleUser {
   name: string
 }
 
-// Only a definitive rejection means a stored token is dead. A network blip
-// throws without a status and must not sign the user out — they'd have to
-// re-consent.
 export function isRejectedToken(error: unknown): boolean {
   const status = (error as { status?: number })?.status
   return status === 401 || status === 403

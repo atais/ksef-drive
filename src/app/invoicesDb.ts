@@ -1,7 +1,3 @@
-// The local invoice database: KSeF invoice metadata plus our own filing
-// decisions, persisted as one JSON file per year in the archive's .config folder.
-// Lives in app/ rather than gdrive/ because it joins both domains.
-
 import { listFilesOnly, readJsonById, writeJsonFile } from '../gdrive/driveApi'
 import type { InvoiceMetadata } from '../ksef/invoiceApi'
 
@@ -10,28 +6,32 @@ export interface InvoiceDbEntry {
   accepted: boolean
   ignored: boolean
   monthKey: string
-  // Folder name the invoice is filed under, or null while it isn't filed.
-  // Nothing is on Drive until the invoice is accepted, so there's no folder to
-  // name before that — accepting fills it in, unaccepting clears it.
   category: string | null
+  updatedAt?: string
 }
 
 export type InvoicesDb = Record<string, InvoiceDbEntry>
 
-// Returns the entry as it looks once its XML is no longer on Drive. Both
-// flags travel together: `category` only means something while the file is
-// filed, so leaving it set would name a folder holding nothing.
+export function stampChanged(db: InvoicesDb, prev: InvoicesDb, now: string): InvoicesDb {
+  return Object.fromEntries(
+    Object.entries(db).map(([ksefNumber, entry]) => {
+      const old = prev[ksefNumber]
+      const same = old && (old === entry || JSON.stringify({ ...old, updatedAt: undefined }) === JSON.stringify({ ...entry, updatedAt: undefined }))
+      return [ksefNumber, same ? old : { ...entry, updatedAt: now }]
+    })
+  )
+}
+
 export function unfiledEntry(entry: InvoiceDbEntry): InvoiceDbEntry {
   return { ...entry, accepted: false, category: null }
 }
 
-// Same, for a batch of invoices — used when a whole category folder goes and
-// takes every invoice filed into it with it.
 export function unfileEntries(db: InvoicesDb, ksefNumbers: string[]): { db: InvoicesDb; unfiled: number } {
   const next: InvoicesDb = { ...db }
   let unfiled = 0
 
-  for (const ksefNumber of ksefNumbers) {
+  // A file list can name one invoice twice (K1.pdf and .K1.xml).
+  for (const ksefNumber of new Set(ksefNumbers)) {
     const entry = next[ksefNumber]
     if (!entry) continue
     next[ksefNumber] = unfiledEntry(entry)
@@ -41,35 +41,67 @@ export function unfileEntries(db: InvoicesDb, ksefNumbers: string[]): { db: Invo
   return { db: next, unfiled }
 }
 
-// The DB is stored one file per year of the filing month ("monthKey" is
-// "MM.YYYY"), so each file stays small and a new year starts a fresh one.
 const FILE_PATTERN = /^invoices_db_\d{4}\.json$/
 
 export const yearOf = (entry: InvoiceDbEntry) => entry.monthKey.slice(-4)
 
+const yearOfFile = (name: string) => name.slice(-9, -5)
+
+// An entry can be in two year files: a move writes the new year, then drops the entry from the old one, and a failure in between leaves both.
 export async function loadInvoicesDb(accessToken: string, configFolderId: string): Promise<InvoicesDb> {
-  const files = (await listFilesOnly(accessToken, configFolderId)).filter((file) => FILE_PATTERN.test(file.name))
+  // Drive lists files in no fixed order; the rule needs name order.
+  const files = (await listFilesOnly(accessToken, configFolderId))
+    .filter((file) => FILE_PATTERN.test(file.name))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
   const parts = await Promise.all(files.map((file) => readJsonById<InvoicesDb>(accessToken, file.id)))
-  return Object.assign({}, ...parts)
+  const db: InvoicesDb = {}
+  const keptFromYear = new Map<string, string>()
+  files.forEach((file, index) => {
+    const year = yearOfFile(file.name)
+    for (const [ksefNumber, copy] of Object.entries(parts[index] ?? {})) {
+      const kept = db[ksefNumber]
+      if (kept && keptBeats(kept, keptFromYear.get(ksefNumber), copy, year)) continue
+      db[ksefNumber] = copy
+      keptFromYear.set(ksefNumber, year)
+    }
+  })
+  return db
 }
 
-// Rewrites the file of each given year from `db`; a year left with no entries
-// is written as an empty file.
+// ISO strings from toISOString compare in time order.
+// ponytail: updatedAt is the client clock, so a slow device clock can stamp a move older than a stale copy. Upgrade: server time or a version counter.
+function keptBeats(kept: InvoiceDbEntry, keptYear: string | undefined, copy: InvoiceDbEntry, year: string): boolean {
+  if (kept.updatedAt && copy.updatedAt && kept.updatedAt !== copy.updatedAt) return kept.updatedAt > copy.updatedAt
+  if (Boolean(kept.updatedAt) !== Boolean(copy.updatedAt)) return Boolean(kept.updatedAt)
+  return yearOf(copy) !== year && yearOf(kept) === keptYear
+}
+
+// Two phases, so a failure at any write leaves every entry in at least one file.
 export async function saveInvoicesDb(
   accessToken: string,
   configFolderId: string,
   db: InvoicesDb,
-  years: Iterable<string>
+  years: Iterable<string>,
+  saved: InvoicesDb = {}
 ): Promise<void> {
-  const entries = Object.values(db)
-  await Promise.all(
-    [...years].map((year) =>
-      writeJsonFile(
-        accessToken,
-        configFolderId,
-        `invoices_db_${year}.json`,
-        Object.fromEntries(entries.filter((e) => yearOf(e) === year).map((e) => [e.metadata.ksefNumber, e]))
-      )
-    )
-  )
+  const leaving: InvoicesDb = {}
+  for (const [ksefNumber, old] of Object.entries(saved)) {
+    const now = db[ksefNumber]
+    if (now && yearOf(now) !== yearOf(old)) leaving[ksefNumber] = old
+  }
+  for (const year of years) await writeYear(accessToken, configFolderId, db, year, leaving)
+  for (const year of new Set(Object.values(leaving).map(yearOf))) {
+    await writeYear(accessToken, configFolderId, db, year, {})
+  }
+}
+
+async function writeYear(
+  accessToken: string,
+  configFolderId: string,
+  db: InvoicesDb,
+  year: string,
+  kept: InvoicesDb
+): Promise<void> {
+  const filed = [...Object.entries(db), ...Object.entries(kept)].filter(([, e]) => yearOf(e) === year)
+  await writeJsonFile(accessToken, configFolderId, `invoices_db_${year}.json`, Object.fromEntries(filed))
 }

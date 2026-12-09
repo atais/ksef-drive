@@ -35,13 +35,13 @@ export const en: Record<keyof typeof pl, string> = {
 
   'app.restoringSession': 'Restoring session...',
   'app.connectingKsef': 'Connecting to KSEF...',
+  'app.ksefConnectFailed': 'Could not connect to KSEF',
 
   'footer.github': 'GitHub',
 
   'confirm.cancel': 'Cancel',
   'confirm.confirm': 'Confirm',
 
-  'category.custom': 'Categories',
   'category.sold': 'Sold',
   'category.bought': 'Bought',
   'category.other': 'Other',
@@ -68,6 +68,7 @@ export const en: Record<keyof typeof pl, string> = {
   'category.nameSlash': 'Name cannot contain / or \\',
   'category.nameDot': 'Name cannot start with a dot',
   'category.nameExists': 'A category with that name already exists',
+  'category.lastOfKind': 'At least one "{kind}" category must stay. Add another one before removing this one',
 
   'files.pickMonth': 'Pick a month',
   'files.pickMonthHint': 'Select a month in the sidebar to see its files',
@@ -80,8 +81,6 @@ export const en: Record<keyof typeof pl, string> = {
   'files.remove': 'Remove',
   'files.previewInvoice': 'Preview invoice',
   'files.removeFromDrive': 'Remove from Drive',
-  'files.to': 'To',
-  'files.from': 'From',
   'files.failedLoadFiles': 'Failed to load files',
   'files.failedRemoveFile': 'Failed to remove file',
   'files.openInDrive': 'Open in Drive',
@@ -163,6 +162,7 @@ export const en: Record<keyof typeof pl, string> = {
   'invoices.acceptColumn.default': 'Approve',
   'invoices.ignoreColumn.ignored': 'Restore',
   'invoices.ignoreColumn.default': 'Ignore',
+  'invoices.actionColumn': 'Action',
 
   'invoices.removeConfirmTitle': 'Remove this invoice from Google Drive?',
   'invoices.removeConfirmLabel': 'Remove',
@@ -171,6 +171,7 @@ export const en: Record<keyof typeof pl, string> = {
   'invoices.notFiled': 'Invoice is not filed under any category',
   'invoices.noCategoryToFile': 'No category to file this invoice into',
   'invoices.failedLoadDb': 'Failed to load invoices DB',
+  'invoices.dbNotLoaded': 'Invoices did not load, so nothing can be saved. Reload the page to try again',
   'invoices.failedSync': 'Failed to sync invoices',
   'invoices.failedFile': 'Failed to file invoice',
   'invoices.failedRemove': 'Failed to remove filed invoice',
@@ -180,6 +181,8 @@ export const en: Record<keyof typeof pl, string> = {
 
   'categoriesStore.failedUpdate': 'Failed to update categories',
   'categoriesStore.failedCount': 'Failed to count files',
+  'categoriesStore.notLoaded': 'Categories did not load, so they cannot be changed. Reload the page to try again',
+  'categoriesStore.busy': 'Another change to the categories is still saving. Try again in a moment',
 
   'session.connectDriveFirst': 'Connect Google Drive first',
   'session.connectKsefFirst': 'Connect KSeF first',

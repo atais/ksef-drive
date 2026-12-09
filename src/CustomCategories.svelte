@@ -22,7 +22,7 @@
   <button
     type="button"
     onclick={() => categoriesStore.move(key, direction)}
-    disabled={categoriesStore.saving || disabled}
+    disabled={categoriesStore.locked || disabled}
     title={label}
     aria-label={label}
     class="btn btn-ghost w-6 h-4 p-0 rounded text-gray-500"
@@ -44,6 +44,7 @@
 
   <ul class="space-y-2 mb-6">
     {#each categoriesStore.categories as category, index (category.key)}
+      {@const blocked = categoriesStore.removalProblemFor(category.key)}
       <li class="flex items-center gap-3 p-3 bg-gray-50 border border-gray-200 rounded-lg">
         <div class="flex flex-col flex-shrink-0">
           {@render moveButton(category.key, 'up', index === 0)}
@@ -59,8 +60,8 @@
         <button
           type="button"
           onclick={() => page.remove(category.key)}
-          disabled={categoriesStore.saving}
-          title={i18n.t('customCategories.removeCategory')}
+          disabled={categoriesStore.locked || blocked !== null}
+          title={blocked ?? i18n.t('customCategories.removeCategory')}
           aria-label={i18n.t('customCategories.removeCategory')}
           class="btn btn-icon btn-danger"
         >
@@ -79,18 +80,18 @@
         bind:value={page.name}
         placeholder={i18n.t('customCategories.namePlaceholder')}
         class="field w-full"
-        disabled={categoriesStore.saving}
+        disabled={categoriesStore.locked}
       />
     </div>
     <div>
       <label for="categoryKind" class="block text-sm font-semibold text-gray-900 mb-2">{i18n.t('customCategories.type')}</label>
-      <select id="categoryKind" bind:value={page.kind} class="field" disabled={categoriesStore.saving}>
+      <select id="categoryKind" bind:value={page.kind} class="field" disabled={categoriesStore.locked}>
         {#each kinds as option (option.value)}
           <option value={option.value}>{option.label}</option>
         {/each}
       </select>
     </div>
-    <button type="submit" disabled={categoriesStore.saving} class="btn btn-primary">
+    <button type="submit" disabled={categoriesStore.locked} class="btn btn-primary">
       {#if categoriesStore.saving}
         <Spinner variant="inline" />
         {i18n.t('customCategories.saving')}

@@ -33,13 +33,13 @@ export const pl = {
 
   'app.restoringSession': 'Przywracanie sesji...',
   'app.connectingKsef': 'Łączenie z KSEF...',
+  'app.ksefConnectFailed': 'Nie udało się połączyć z KSEF',
 
   'footer.github': 'GitHub',
 
   'confirm.cancel': 'Anuluj',
   'confirm.confirm': 'Potwierdź',
 
-  'category.custom': 'Kategorie',
   'category.sold': 'Sprzedaż',
   'category.bought': 'Koszt',
   'category.other': 'Inne',
@@ -66,6 +66,7 @@ export const pl = {
   'category.nameSlash': 'Nazwa nie może zawierać / ani \\',
   'category.nameDot': 'Nazwa nie może zaczynać się od kropki',
   'category.nameExists': 'Kategoria o tej nazwie już istnieje',
+  'category.lastOfKind': 'Musi zostać co najmniej jedna kategoria typu „{kind}”. Najpierw dodaj kolejną',
 
   'files.pickMonth': 'Wybierz miesiąc',
   'files.pickMonthHint': 'Wybierz miesiąc w panelu bocznym, żeby zobaczyć jego pliki',
@@ -78,8 +79,6 @@ export const pl = {
   'files.remove': 'Usuń',
   'files.previewInvoice': 'Podgląd faktury',
   'files.removeFromDrive': 'Usuń z Drive',
-  'files.to': 'Do',
-  'files.from': 'Od',
   'files.failedLoadFiles': 'Nie udało się wczytać plików',
   'files.failedRemoveFile': 'Nie udało się usunąć pliku',
   'files.openInDrive': 'Otwórz w Drive',
@@ -161,6 +160,7 @@ export const pl = {
   'invoices.acceptColumn.default': 'Zatwierdź',
   'invoices.ignoreColumn.ignored': 'Przywróć',
   'invoices.ignoreColumn.default': 'Pomiń',
+  'invoices.actionColumn': 'Akcja',
 
   'invoices.removeConfirmTitle': 'Usunąć tę fakturę z Google Drive?',
   'invoices.removeConfirmLabel': 'Usuń',
@@ -169,6 +169,7 @@ export const pl = {
   'invoices.notFiled': 'Faktura nie jest przypisana do żadnej kategorii',
   'invoices.noCategoryToFile': 'Brak kategorii, do której można przypisać tę fakturę',
   'invoices.failedLoadDb': 'Nie udało się wczytać bazy faktur',
+  'invoices.dbNotLoaded': 'Faktur nie udało się wczytać, więc nic nie można zapisać. Odśwież stronę, aby spróbować ponownie',
   'invoices.failedSync': 'Nie udało się zsynchronizować faktur',
   'invoices.failedFile': 'Nie udało się przypisać faktury',
   'invoices.failedRemove': 'Nie udało się usunąć przypisanej faktury',
@@ -178,6 +179,8 @@ export const pl = {
 
   'categoriesStore.failedUpdate': 'Nie udało się zaktualizować kategorii',
   'categoriesStore.failedCount': 'Nie udało się policzyć plików',
+  'categoriesStore.notLoaded': 'Kategorii nie udało się wczytać, więc nie można ich zmieniać. Odśwież stronę, aby spróbować ponownie',
+  'categoriesStore.busy': 'Trwa zapisywanie zmian w kategoriach. Spróbuj ponownie za chwilę',
 
   'session.connectDriveFirst': 'Najpierw połącz Google Drive',
   'session.connectKsefFirst': 'Najpierw połącz KSeF',

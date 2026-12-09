@@ -1,10 +1,3 @@
-// The app's session: a Google Drive connection plus a KSeF connection, and
-// the bootstrap that gets from "signed out" to both being usable.
-//
-// This is the one place that knows both domains have to be brought up
-// together: KSeF credentials live in the archive's .config folder, so Drive
-// must be connected before KSeF can authenticate.
-
 import {
   fetchGoogleUserInfo,
   isRejectedToken,
@@ -13,12 +6,13 @@ import {
 } from '../gdrive/googleAuth'
 import { deleteFileByName, folderPath, readJsonFile, writeJsonFile, type DriveFile } from '../gdrive/driveApi'
 import { pickFolder } from '../gdrive/folderPicker'
-import { authenticateWithKsef, type KsefCredentials } from '../ksef/ksefAuth'
+import { authenticateWithKsef, KsefAuthError, type KsefCredentials } from '../ksef/ksefAuth'
 import { ensureArchiveRoot, ensureConfigFolder, ensureYearFolders } from './archive'
 import { archiveSettings } from './archiveSettings.svelte'
 import { categoriesStore } from './categoriesStore.svelte'
 import { errorMessage } from './errors'
 import { i18n } from './i18n.svelte'
+import { invoicesDb } from './invoicesDbStore.svelte'
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || 'YOUR_CLIENT_ID_HERE'
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email'
@@ -28,27 +22,23 @@ const ARCHIVE_FOLDER_KEY = 'ksef-drive-archive-folder'
 
 export type { GoogleUser }
 
-// Everything a Drive write needs, narrowed once so call sites are free of
-// null-checks on ids that are always present while a page is mounted.
 export interface DriveContext {
   accessToken: string
   rootFolderId: string
   configFolderId: string
 }
 
+// Kept in sessionStorage, never holding KSeF credentials (they are read from Drive on every restore).
 interface StoredSession {
   accessToken: string
   user: GoogleUser
   configFolderId: string
-  ksefCredentials: KsefCredentials | null
 }
 
-// A KSeF auth failure is either "your permissions are wrong, keep the
-// credentials and let the user fix them" or "these credentials are bad, drop
-// them". Anything else we surface but leave the session alone.
-function isInvalidCredentialsError(message: string): boolean {
-  if (message.includes('403') && message.includes('missing-permissions')) return false
-  return message.includes('401') || message.includes('KSEF auth failed')
+// Only the auth operation's verdict that the certificate is bad (status 460) drops them.
+// A 401 is the short-lived operation token failing, and permission problems (415), server errors and network failures keep them.
+function isInvalidCredentialsError(error: unknown): boolean {
+  return error instanceof KsefAuthError && error.code === 460
 }
 
 export class Session {
@@ -59,15 +49,13 @@ export class Session {
   ksefCredentials = $state<KsefCredentials | null>(null)
   ksefSessionToken = $state<string | null>(null)
 
-  // The Drive folder the user picked as the archive root, if any. Kept in
-  // localStorage rather than the archive itself, since it has to be known
-  // before the archive can be opened.
+  ksefError = $state<string | null>(null)
+
+  // Kept in localStorage rather than the archive itself, since it has to be known before the archive can be opened.
   archiveFolder = $state<DriveFile | null>(JSON.parse(localStorage.getItem(ARCHIVE_FOLDER_KEY) ?? 'null'))
 
-  // Full Drive path of the archive root, for display. Filled in after open.
   archivePath = $state('')
 
-  // Why the archive couldn't be opened, for the main screen.
   archiveError = $state<string | null>(null)
 
   restoring = $state(true)
@@ -77,16 +65,12 @@ export class Session {
   readonly isConnected = $derived(!!(this.ksefCredentials && this.ksefSessionToken))
   readonly driveSyncing = $derived(this.driveSyncCount > 0)
 
-  // Every store that writes to Drive narrows the session the same way, so the
-  // check lives here rather than once per store.
   requireDrive(): DriveContext {
     const { accessToken, rootFolderId, configFolderId } = this
     if (!accessToken || !rootFolderId || !configFolderId) throw new Error(i18n.t('session.connectDriveFirst'))
     return { accessToken, rootFolderId, configFolderId }
   }
 
-  // The invoice DB is per-NIP. Without one there's no way to tell which DB to
-  // read or rewrite, and an empty NIP would silently load an empty one.
   requireNip(): string {
     const nip = this.ksefCredentials?.nip
     if (!nip) throw new Error(i18n.t('session.connectKsefFirst'))
@@ -98,10 +82,7 @@ export class Session {
     return this.ksefSessionToken
   }
 
-  // Runs a Drive task in the background without blocking the caller, while
-  // tracking it so the navbar can show a "syncing" indicator. Used for work
-  // (like ensuring all 12 month folders exist) that shouldn't stall app init.
-  runInBackground(task: () => Promise<unknown>) {
+  private runInBackground(task: () => Promise<unknown>) {
     this.driveSyncCount += 1
     task()
       .catch((error) => console.error('Background Drive sync failed:', error))
@@ -114,22 +95,16 @@ export class Session {
       accessToken: this.accessToken,
       user: this.user,
       configFolderId: this.configFolderId,
-      ksefCredentials: this.ksefCredentials,
     }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
   }
 
-  // Resolves the archive root and its .config folder (both idempotent
-  // lookups), loads the category list, then kicks off the month-folder
-  // backfill without blocking on a dozen Drive round-trips. Categories have
-  // to be known first — they're what the backfill creates inside each month.
+  // Categories must load before the month-folder backfill (it creates them in each month).
   private async openArchive(token: string): Promise<string> {
     let root = this.archiveFolder ?? (await ensureArchiveRoot(token))
     try {
       this.configFolderId = await ensureConfigFolder(token, root.id)
     } catch (error) {
-      // A picked folder that can't be written (deleted, access revoked) must
-      // not lock the user out: forget it and fall back to the default archive.
       if (!this.archiveFolder) throw error
       console.error('Picked archive folder unusable, using default:', error)
       localStorage.removeItem(ARCHIVE_FOLDER_KEY)
@@ -145,8 +120,6 @@ export class Session {
     return root.id
   }
 
-  // Lets the user pick the archive root in Drive's own picker. Everything
-  // loaded so far belongs to the old archive, so a pick reopens from scratch.
   async chooseArchiveFolder() {
     const folder = await pickFolder(this.requireDrive().accessToken)
     if (folder) this.setArchiveFolder(folder)
@@ -164,27 +137,23 @@ export class Session {
 
   async restore() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY)
+      localStorage.removeItem(STORAGE_KEY)
+      const raw = sessionStorage.getItem(STORAGE_KEY)
       if (!raw) return
 
       const stored: StoredSession = JSON.parse(raw)
       try {
         await fetchGoogleUserInfo(stored.accessToken)
       } catch (error) {
-        // Keep the stored session on a transient failure so a reload can
-        // retry; only a rejected token warrants signing the user out.
-        if (isRejectedToken(error)) localStorage.removeItem(STORAGE_KEY)
+        if (isRejectedToken(error)) sessionStorage.removeItem(STORAGE_KEY)
         throw error
       }
 
       this.accessToken = stored.accessToken
       this.user = stored.user
       this.configFolderId = stored.configFolderId
-      this.ksefCredentials = stored.ksefCredentials
 
       await this.openArchive(stored.accessToken)
-      // The archive's .config is the source of truth; the stored copy can be
-      // stale or belong to another archive (e.g. after picking a folder).
       this.ksefCredentials = await this.loadKsefCredentials(stored.accessToken, this.configFolderId!)
       this.persist()
       if (this.ksefCredentials) void this.authenticateKsef(this.ksefCredentials)
@@ -216,8 +185,16 @@ export class Session {
     }
   }
 
-  logout() {
-    localStorage.removeItem(STORAGE_KEY)
+  // A fresh page holds nothing of this account, so loads and reads still in flight cannot reach the next account.
+  // Invoice DB writes queued before or while this waits are let finish first: the reload would abort them and their filing would be lost.
+  async logout() {
+    let settled: Promise<void>
+    do {
+      settled = invoicesDb.idle()
+      await settled
+    } while (settled !== invoicesDb.idle())
+    sessionStorage.removeItem(STORAGE_KEY)
+    localStorage.removeItem(ARCHIVE_FOLDER_KEY)
     this.user = null
     this.accessToken = null
     this.configFolderId = null
@@ -226,20 +203,23 @@ export class Session {
     this.archiveError = null
     this.ksefCredentials = null
     this.ksefSessionToken = null
+    location.reload()
   }
 
-  // Saves credentials to Drive, then immediately tries them against KSeF.
   async saveKsefCredentials(credentials: KsefCredentials) {
     if (!this.accessToken || !this.configFolderId || !this.user) {
       throw new Error(i18n.t('session.notConnectedDrive'))
     }
 
+    this.authAttempt++
     this.savingCredentials = true
     try {
+      await this.discarding
       await writeJsonFile(this.accessToken, this.configFolderId, CREDENTIALS_FILENAME, credentials)
       this.ksefCredentials = credentials
       this.persist()
       await this.authenticateKsef(credentials)
+      if (this.ksefError && !this.ksefCredentials) throw new Error(this.ksefError)
     } catch (error) {
       console.error('Save credentials failed:', error)
       throw error
@@ -248,18 +228,31 @@ export class Session {
     }
   }
 
+  // Only the newest may change the session: an older call still in flight (its credentials were replaced) must not
+  // overwrite the token, the error, or the credentials just saved, nor discard them.
+  private authAttempt = 0
+
   async authenticateKsef(credentials: KsefCredentials) {
+    const attempt = ++this.authAttempt
+    this.ksefError = null
     try {
       const response = await authenticateWithKsef(credentials)
-      this.ksefSessionToken = response.accessToken.token
+      if (attempt === this.authAttempt) this.ksefSessionToken = response.accessToken.token
     } catch (error) {
       console.error('KSEF auth failed:', error)
-      const message = error instanceof Error ? error.message : String(error)
-      if (isInvalidCredentialsError(message)) await this.discardKsefCredentials()
+      if (attempt !== this.authAttempt) return
+      this.ksefError = errorMessage(error, String(error))
+      if (isInvalidCredentialsError(error)) {
+        this.discarding = this.discardKsefCredentials(attempt)
+        await this.discarding
+      }
     }
   }
 
-  private async discardKsefCredentials() {
+  // A save waits on this: its write must not land while the delete is trashing the file.
+  private discarding: Promise<void> = Promise.resolve()
+
+  private async discardKsefCredentials(attempt: number) {
     if (this.accessToken && this.configFolderId) {
       try {
         await deleteFileByName(this.accessToken, this.configFolderId, CREDENTIALS_FILENAME)
@@ -267,6 +260,8 @@ export class Session {
         console.error('Failed to delete credentials:', error)
       }
     }
+    // A save may have taken over while the file was being deleted.
+    if (attempt !== this.authAttempt) return
     this.ksefCredentials = null
     this.ksefSessionToken = null
     this.persist()

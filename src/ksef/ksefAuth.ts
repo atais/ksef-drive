@@ -1,7 +1,3 @@
-// KSeF authentication: sign a challenge with the user's certificate, wait for
-// the async auth operation to settle, then redeem the resulting operation
-// token for a real session token.
-
 import { ksefFetchJson } from './http'
 import { signXmlWithCertificate } from './xadesSigning'
 
@@ -47,6 +43,16 @@ interface AuthStatusResponse {
 const STATUS_IN_PROGRESS = 100
 const STATUS_SUCCESS = 200
 
+// `code` is KSeF's status code (415 no permissions, 450 bad token, 460 bad certificate, ...).
+export class KsefAuthError extends Error {
+  readonly code: number
+
+  constructor(code: number, message: string) {
+    super(message)
+    this.code = code
+  }
+}
+
 function getChallenge(): Promise<ChallengeResponse> {
   return ksefFetchJson<ChallengeResponse>('/auth/challenge', { method: 'POST' })
 }
@@ -55,7 +61,6 @@ function buildAuthTokenRequestXml(challenge: string, nip: string): string {
   return `<?xml version="1.0" encoding="utf-8"?>\n<AuthTokenRequest xmlns="http://ksef.mf.gov.pl/auth/token/2.0">\n  <Challenge>${challenge}</Challenge>\n  <ContextIdentifier>\n    <Nip>${nip}</Nip>\n  </ContextIdentifier>\n  <SubjectIdentifierType>certificateSubject</SubjectIdentifierType>\n</AuthTokenRequest>`
 }
 
-// Polls the authentication operation until it leaves the "in progress" state.
 async function pollAuthStatus(
   referenceNumber: string,
   operationToken: string,
@@ -88,7 +93,7 @@ export async function authenticateWithKsef(credentials: KsefCredentials): Promis
 
   if (status.status.code !== STATUS_SUCCESS) {
     const details = status.status.details?.length ? ` - ${status.status.details.join('; ')}` : ''
-    throw new Error(`KSEF auth failed: ${status.status.description}${details}`)
+    throw new KsefAuthError(status.status.code, `KSEF auth failed: ${status.status.description}${details}`)
   }
 
   return ksefFetchJson<KsefAccessTokenResponse>('/auth/token/redeem', {

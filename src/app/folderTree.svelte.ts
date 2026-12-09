@@ -1,6 +1,3 @@
-// The year/month folder tree the sidebar navigates, plus which years are
-// expanded.
-
 import { findFilesNamed } from '../gdrive/driveApi'
 import { listYearMonthTree, type YearFolder } from './archive'
 import { archiveSettings } from './archiveSettings.svelte'
@@ -10,7 +7,6 @@ export class FolderTree {
   years = $state<YearFolder[]>([])
   loading = $state(true)
   private expanded = $state<Set<string>>(new Set())
-  // Month folders holding the "komplet" marker file, by folder id.
   completeIds = $state<Set<string>>(new Set())
 
   isComplete(monthId: string): boolean {
@@ -24,8 +20,6 @@ export class FolderTree {
     this.completeIds = next
   }
 
-  // Re-checks one month, so a marker added or removed in Drive itself shows up
-  // when the month is opened. Failure leaves the last known state.
   async refreshMonth(monthId: string) {
     const { accessToken } = session
     if (!accessToken) return
@@ -47,14 +41,11 @@ export class FolderTree {
     this.expanded = next
   }
 
-  // Returns a cancel function so a caller reacting to session changes can
-  // drop a stale load.
   load(): () => void {
     const { accessToken, rootFolderId } = session
     if (!accessToken || !rootFolderId) return () => {}
 
     let cancelled = false
-    // One query for every marker in the Drive; the parents say which months.
     findFilesNamed(accessToken, archiveSettings.completionName)
       .then((files) => {
         if (!cancelled) this.completeIds = new Set(files.flatMap((file) => file.parents ?? []))
@@ -65,8 +56,6 @@ export class FolderTree {
       .then((tree) => {
         if (cancelled) return
         this.years = tree
-        // Open the most recent year on first load, but never fight a user
-        // who has already collapsed everything.
         if (this.expanded.size === 0 && tree.length > 0) this.expanded = new Set([tree[0].id])
       })
       .catch((error) => console.error('Failed to load folder tree:', error))

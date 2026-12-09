@@ -1,5 +1,3 @@
-// Reading invoices out of KSeF: metadata queries and XML downloads.
-
 import { ksefFetch, ksefFetchJson } from './http'
 
 export type InvoiceQuerySubjectType = 'Subject1' | 'Subject2' | 'Subject3' | 'SubjectAuthorized'
@@ -51,10 +49,8 @@ interface QueryInvoicesMetadataResponse {
 // role per query, so a complete picture means querying all four.
 const ALL_SUBJECT_TYPES: InvoiceQuerySubjectType[] = ['Subject1', 'Subject2', 'Subject3', 'SubjectAuthorized']
 
-const PAGE_SIZE = 100
+const PAGE_SIZE = 250 // KSeF max page size
 
-// Lists invoice metadata matching the given filters. KSeF limits the date
-// range to a 3 month window.
 function queryInvoicesMetadata(
   sessionToken: string,
   filters: InvoiceQueryFilters,
@@ -70,7 +66,6 @@ function queryInvoicesMetadata(
   })
 }
 
-// Fetches every page of a single subject type's query, following hasMore.
 async function queryAllPagesForSubject(
   sessionToken: string,
   subjectType: InvoiceQuerySubjectType,
@@ -81,16 +76,18 @@ async function queryAllPagesForSubject(
 
   for (;;) {
     const page = await queryInvoicesMetadata(sessionToken, { subjectType, dateRange }, pageOffset, PAGE_SIZE)
+    // KSeF stops at 10 000 records per filter set. Re-windowing is out of scope.
+    if (page.isTruncated) {
+      throw new Error('The date range hit the KSeF 10 000 record limit; narrow it and sync again.')
+    }
     invoices.push(...page.invoices)
     if (!page.hasMore || page.invoices.length === 0) break
-    pageOffset += PAGE_SIZE
+    pageOffset += 1 // pageOffset is a page index, not a row offset
   }
 
   return invoices
 }
 
-// Queries invoice metadata across every subject role, fully paginated, and
-// merges by ksefNumber — the same invoice shows up under several roles.
 export async function queryAllInvoicesMetadata(
   sessionToken: string,
   dateRange: InvoiceQueryDateRange
@@ -106,7 +103,6 @@ export async function queryAllInvoicesMetadata(
   return Array.from(merged.values())
 }
 
-// Downloads a single invoice's XML content by its KSeF number.
 export async function downloadInvoiceXml(sessionToken: string, ksefNumber: string): Promise<string> {
   const response = await ksefFetch(`/invoices/ksef/${encodeURIComponent(ksefNumber)}`, { token: sessionToken })
   return response.text()

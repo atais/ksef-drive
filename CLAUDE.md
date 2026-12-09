@@ -12,7 +12,7 @@ A Svelte app integrating KSeF (Polish e-invoicing system) with Google Drive.
 Three layers. `gdrive` and `ksef` are peers that must not import each other —
 `app` is the only place that knows about both.
 
-- `src/ksef/` — KSeF only: auth, invoice queries, XML parsing
+- `src/ksef/` — KSeF only: auth, XAdES signing, invoice queries and XML download, PDF rendering
 - `src/gdrive/` — Google Drive only: OAuth (`googleAuth.ts`) + Drive API
 - `src/app/` — all app logic: session, navigation, filing rules, page stores.
   `.svelte.ts` files hold runes-based state classes, plain `.ts` holds pure logic.
@@ -24,7 +24,7 @@ rather than threading props. `invoicesDb` is the single in-memory copy of the
 invoice DB — no store loads or writes that JSON itself. Actions run through
 `TaskState.run()` (busy key + error message); errors are formatted with
 `errorMessage()`.
-Per-page state (`InvoicesStore`, `InvoicePreview`, `CredentialsForm`) is
+Per-page state (`InvoicesStore`, `PdfPreview`, `CredentialsForm`, `CustomCategoriesPage`) is
 instantiated by the component that owns it.
 
 ## Dev commands
@@ -32,8 +32,17 @@ instantiated by the component that owns it.
 npm run dev       # start dev server (Vite)
 npm run build     # production build
 npm run lint      # ESLint
+npm run check     # svelte-check over src/ (tsconfig.app.json)
+npm test          # offline Vitest suite
+npm run test:ksef # live KSeF test-environment check (needs network)
 npm run preview   # preview production build
 ```
+
+## Tests
+Tests live in `tests/`, mirroring `src/` (`tests/app`, `tests/ksef`, `tests/gdrive`); `*.live.test.ts` is the live KSeF TE check, run only by `npm run test:ksef`. Shared test code (fake Drive `tests/support/fakeDrive.ts`, helpers, live setup) lives in `tests/support/`; `src/` never imports `tests/`.
+
+## Code style
+No comments that describe what code does or how it works. A comment stays only if, without it, a careful editor reading the code could reintroduce a bug or break an external contract: an API or spec quirk, a race or ordering rule, a test-setup trap, a security reason, a known limit. `ponytail:` markers and tool directives are fine. Keep only the sentence that carries the constraint.
 
 ## Environment
 See `.env.example` for required environment variables.
@@ -42,10 +51,3 @@ See `.env.example` for required environment variables.
 Talk like smart caveman. Same brain, fewer tokens.
 Compress every model response to caveman-style prose. Drops articles, filler, pleasantries, and hedging. Keeps every technical detail, code block, error string, and symbol exact. Cuts 65% of output tokens (measured) with full accuracy preserved. Mode persists for the whole session until changed or stopped.
 Default. Drop articles, fragments OK, short synonyms.
-
-You are using CLINE plugin in IntellJ to access the project.
-You are Claude model.
-
-Known issues you should address during your work:
-- The tools use XML tags directly, not `<tool_use>` wrapper.
-- calls fail due to response truncation when writing large files. Write one file at a time, keep each response to a single tool call.

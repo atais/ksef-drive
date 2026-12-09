@@ -1,16 +1,10 @@
-// NIP (Polish tax identifier) rules. KSeF returns NIPs in inconsistent
-// formats — sometimes with spaces or dashes — so comparisons must normalize
-// first. One owner for the digit rules, used by both the credentials form and
-// the seller/buyer matching.
-
 export const NIP_LENGTH = 10
 
-// Strips separators so two spellings of the same NIP compare equal.
+// KSeF returns NIPs in inconsistent formats (spaces, dashes), so normalize before comparing.
 export function normalizeNip(nip: string | undefined | null): string {
   return (nip ?? '').replace(/[\s-]/g, '')
 }
 
-// Keeps only digits, capped at NIP length — for as-you-type input filtering.
 export function toNipInput(value: string): string {
   return value.replace(/\D/g, '').slice(0, NIP_LENGTH)
 }

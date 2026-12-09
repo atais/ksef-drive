@@ -13,7 +13,6 @@
 
   const preview = new PdfPreview()
 
-  // Upload goes to one chosen category; defaults to the first until picked.
   let uploadCategory = $state('')
   const uploadTarget = $derived(filesStore.categories.find((c) => c.key === uploadCategory) ?? filesStore.categories[0])
   const complete = $derived(!!navigation.selectedFolderId && folderTree.isComplete(navigation.selectedFolderId))
@@ -21,8 +20,7 @@
 
   $effect(() => {
     const folderId = navigation.selectedFolderId
-    // Read the category list so editing categories in Settings re-lists the
-    // month: the sections are one per category.
+    // Read the category list so editing categories in Settings re-lists the month.
     void categoriesStore.categories
     if (!folderId) return
     return filesStore.load(folderId)
