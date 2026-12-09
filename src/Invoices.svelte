@@ -3,7 +3,7 @@
   import { kindForRole } from './app/categories'
   import { kindBadge, kindSelect } from './app/categoryStyle'
   import { PdfPreview, ksefPdf } from './app/invoicePreview.svelte'
-  import { InvoicesStore, statusFilters, type StatusFilter } from './app/invoicesStore.svelte'
+  import { InvoicesStore, statusFilters, type InvoiceRow, type StatusFilter } from './app/invoicesStore.svelte'
   import { i18n } from './app/i18n.svelte'
   import ErrorBanner from './ErrorBanner.svelte'
   import PdfPreviewModal from './PdfPreviewModal.svelte'
@@ -15,6 +15,32 @@
 
   void store.load()
 </script>
+
+{#snippet removeButton(row: InvoiceRow)}
+  <button
+    type="button"
+    onclick={() => store.unaccept(row.entry)}
+    disabled={row.saving}
+    title={i18n.t('invoices.removeFromDrive')}
+    aria-label={i18n.t('invoices.removeFromDrive')}
+    class="btn btn-icon btn-danger"
+  >
+    <Icon src={Trash} class="w-4 h-4" />
+  </button>
+{/snippet}
+
+{#snippet restoreButton(row: InvoiceRow)}
+  <button
+    type="button"
+    onclick={() => store.restore(row.entry)}
+    disabled={row.saving}
+    title={i18n.t('invoices.restore')}
+    aria-label={i18n.t('invoices.restore')}
+    class="btn btn-icon btn-primary"
+  >
+    <Icon src={Eye} class="w-4 h-4" />
+  </button>
+{/snippet}
 
 <div class="bg-white rounded-xl">
   <div class="flex flex-wrap gap-4 mb-6 items-end">
@@ -92,9 +118,18 @@
             <th class="th text-right">{i18n.t('invoices.gross')}</th>
             <th class="th text-right">{i18n.t('invoices.vat')}</th>
             <th class="th text-center">{i18n.t('invoices.preview')}</th>
+            {#if store.columns.includes('category') || store.columns.includes('allCategory')}
             <th class="th">{i18n.t('invoices.category')}</th>
+            {/if}
+            {#if store.columns.includes('accept')}
             <th class="th text-center">{store.acceptColumnLabel}</th>
+            {/if}
+            {#if store.columns.includes('ignore')}
             <th class="th text-center">{store.ignoreColumnLabel}</th>
+            {/if}
+            {#if store.columns.includes('action')}
+            <th class="th text-center">{store.actionColumnLabel}</th>
+            {/if}
           </tr>
         </thead>
         <tbody>
@@ -117,6 +152,25 @@
                   </button>
                 </div>
               </td>
+              {#if store.columns.includes('allCategory')}
+              <td class="py-4 px-4">
+                {#if row.allCell?.ignored}
+                  <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-gray-100 text-gray-600">{row.allCell.text}</span>
+                {:else if row.allCell}
+                  <div class="flex items-center gap-2">
+                    <span
+                      class="px-2 py-0.5 text-xs font-semibold rounded-full {kindBadge(kindForRole(row.role))}"
+                      title={i18n.t('invoices.filedTo', { category: row.allCell.text })}
+                    >
+                      {row.allCell.text}
+                    </span>
+                    <span class="text-xs text-gray-500">{row.allCell.month}</span>
+                  </div>
+                {:else}
+                  <span class="text-xs text-gray-400">-</span>
+                {/if}
+              </td>
+              {:else if store.columns.includes('category')}
               <td class="py-4 px-4">
                 <div class="flex items-center gap-2">
                   {#if row.categoryOptions.length > 1}
@@ -149,22 +203,15 @@
                   </select>
                 </div>
               </td>
+              {/if}
+              {#if store.columns.includes('accept')}
               <td class="py-4 px-4">
                 <div class="flex items-center justify-center">
-                  {#if row.entry.ignored}
+                  {#if row.allAction === 'restore'}
                     <span class="text-xs text-gray-400">-</span>
-                  {:else if row.entry.accepted}
-                    <button
-                      type="button"
-                      onclick={() => store.unaccept(row.entry)}
-                      disabled={row.saving}
-                      title={i18n.t('invoices.removeFromDrive')}
-                      aria-label={i18n.t('invoices.removeFromDrive')}
-                      class="btn btn-icon btn-danger"
-                    >
-                      <Icon src={Trash} class="w-4 h-4" />
-                    </button>
-                  {:else}
+                  {:else if row.allAction === 'remove'}
+                    {@render removeButton(row)}
+                  {:else if row.allAction === null}
                     <button
                       type="button"
                       onclick={() => store.accept(row)}
@@ -178,20 +225,13 @@
                   {/if}
                 </div>
               </td>
+              {/if}
+              {#if store.columns.includes('ignore')}
               <td class="py-4 px-4">
                 <div class="flex items-center justify-center">
-                  {#if row.entry.ignored}
-                    <button
-                      type="button"
-                      onclick={() => store.restore(row.entry)}
-                      disabled={row.saving}
-                      title={i18n.t('invoices.restore')}
-                      aria-label={i18n.t('invoices.restore')}
-                      class="btn btn-icon btn-primary"
-                    >
-                      <Icon src={Eye} class="w-4 h-4" />
-                    </button>
-                  {:else}
+                  {#if row.allAction === 'restore'}
+                    {@render restoreButton(row)}
+                  {:else if row.allAction === null}
                     <button
                       type="button"
                       onclick={() => store.ignore(row.entry)}
@@ -205,6 +245,18 @@
                   {/if}
                 </div>
               </td>
+              {/if}
+              {#if store.columns.includes('action')}
+              <td class="py-4 px-4">
+                <div class="flex items-center justify-center">
+                  {#if row.allAction === 'remove'}
+                    {@render removeButton(row)}
+                  {:else if row.allAction === 'restore'}
+                    {@render restoreButton(row)}
+                  {/if}
+                </div>
+              </td>
+              {/if}
             </tr>
           {/each}
         </tbody>

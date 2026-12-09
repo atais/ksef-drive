@@ -40,6 +40,8 @@ export interface InvoiceRow {
   categoryOptions: Category[]
   category: string
   monthOptions: string[]
+  allCell: AllCell | null
+  allAction: 'remove' | 'restore' | null
   saving: boolean
 }
 
@@ -48,6 +50,33 @@ function matchesFilter(entry: InvoiceDbEntry, filter: StatusFilter): boolean {
   if (filter === 'added') return entry.accepted
   if (filter === 'ignored') return entry.ignored
   return true
+}
+
+type StatusColumn = 'category' | 'allCategory' | 'accept' | 'ignore' | 'action'
+
+const COLUMNS: Record<StatusFilter, StatusColumn[]> = {
+  pending: ['category', 'accept', 'ignore'],
+  added: ['category', 'accept'],
+  ignored: ['ignore'],
+  all: ['allCategory', 'action'],
+}
+
+export interface AllCell {
+  text: string
+  month: string | null
+  ignored: boolean
+}
+
+function allCellFor(entry: InvoiceDbEntry, category: string): AllCell | null {
+  if (entry.ignored) return { text: i18n.t('status.ignored'), month: null, ignored: true }
+  if (entry.accepted) return { text: category, month: entry.monthKey, ignored: false }
+  return null
+}
+
+function allActionFor(entry: InvoiceDbEntry): 'remove' | 'restore' | null {
+  if (entry.ignored) return 'restore'
+  if (entry.accepted) return 'remove'
+  return null
 }
 
 export class InvoicesStore {
@@ -79,10 +108,13 @@ export class InvoicesStore {
   readonly ignoreColumnLabel = $derived(
     this.statusFilter === 'ignored' ? i18n.t('invoices.ignoreColumn.ignored') : i18n.t('invoices.ignoreColumn.default')
   )
+  readonly actionColumnLabel = $derived(i18n.t('invoices.actionColumn'))
+  readonly columns = $derived(COLUMNS[this.statusFilter])
 
   private toRow(entry: InvoiceDbEntry): InvoiceRow {
     const invoice = entry.metadata
     const role = invoiceRole(invoice, session.ksefCredentials?.nip ?? '')
+    const category = this.categoryFor(entry, role)
     return {
       invoice,
       entry,
@@ -91,8 +123,10 @@ export class InvoicesStore {
       gross: formatAmount(invoice.grossAmount, invoice.currency),
       vat: formatAmount(invoice.vatAmount, invoice.currency),
       categoryOptions: categoriesStore.ofKind(kindForRole(role)),
-      category: this.categoryFor(entry, role),
+      category,
       monthOptions: monthOptionsForDate(invoice.issueDate),
+      allCell: allCellFor(entry, category),
+      allAction: allActionFor(entry),
       saving: this.task.isBusy(invoice.ksefNumber),
     }
   }

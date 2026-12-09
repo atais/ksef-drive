@@ -206,3 +206,74 @@ describe('invoices page: unaccept, ignore and move need a loaded DB', () => {
     expect(store.error).toBe(i18n.t('invoices.dbNotLoaded'))
   })
 })
+
+describe('invoices page: status columns', () => {
+  it.each([
+    ['pending', ['category', 'accept', 'ignore']],
+    ['added', ['category', 'accept']],
+    ['ignored', ['ignore']],
+    ['all', ['allCategory', 'action']],
+  ] as const)('the "%s" view shows the columns %j', (filter, columns) => {
+    const store = new InvoicesStore()
+    store.statusFilter = filter
+    expect(store.columns).toEqual(columns)
+  })
+})
+
+describe('invoices page: category cell and action in the all view', () => {
+  const invoice = {
+    ksefNumber: 'A',
+    issueDate: '2026-03-14',
+    grossAmount: 123,
+    vatAmount: 23,
+    currency: 'PLN',
+    seller: { nip: '1111111111', name: 'Seller' },
+    buyer: { identifier: { type: 'Nip', value: '2222222222' }, name: 'Buyer' },
+  } as InvoiceMetadata
+
+  async function allViewRow(state: Partial<InvoiceDbEntry>): Promise<InvoiceRow> {
+    const entry = { metadata: invoice, monthKey: '03.2026', accepted: false, ignored: false, category: null, ...state }
+    drive.seed(YEAR_2026, JSON.stringify({ A: entry }))
+    await invoicesDb.load()
+    const store = new InvoicesStore()
+    store.statusFilter = 'all'
+    return store.rows[0]
+  }
+
+  it('a pending row has no category cell and no action', async () => {
+    const row = await allViewRow({})
+    expect(row.allCell).toBeNull()
+    expect(row.allAction).toBeNull()
+  })
+
+  it('an added row shows its category with its filing month and the remove action', async () => {
+    const row = await allViewRow({ accepted: true, category: '_Koszty' })
+    expect(row.allCell).toEqual({ text: '_Koszty', month: '03.2026', ignored: false })
+    expect(row.allAction).toBe('remove')
+  })
+
+  it('an ignored row shows the Ignored label without a month and the restore action', async () => {
+    const row = await allViewRow({ ignored: true })
+    expect(row.allCell).toEqual({ text: i18n.t('status.ignored'), month: null, ignored: true })
+    expect(row.allAction).toBe('restore')
+  })
+})
+
+describe('invoices page: status column headers', () => {
+  it.each([
+    ['pending', 'invoices.acceptColumn.default', 'invoices.ignoreColumn.default'],
+    ['added', 'invoices.acceptColumn.added', 'invoices.ignoreColumn.default'],
+    ['ignored', 'invoices.acceptColumn.default', 'invoices.ignoreColumn.ignored'],
+  ] as const)('the "%s" view labels the accept column %s and the ignore column %s', (filter, accept, ignore) => {
+    const store = new InvoicesStore()
+    store.statusFilter = filter
+    expect(store.acceptColumnLabel).toBe(i18n.t(accept))
+    expect(store.ignoreColumnLabel).toBe(i18n.t(ignore))
+  })
+
+  it('the all view labels its single action column Action', () => {
+    const store = new InvoicesStore()
+    store.statusFilter = 'all'
+    expect(store.actionColumnLabel).toBe('Action')
+  })
+})

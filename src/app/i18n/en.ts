@@ -162,6 +162,7 @@ export const en: Record<keyof typeof pl, string> = {
   'invoices.acceptColumn.default': 'Approve',
   'invoices.ignoreColumn.ignored': 'Restore',
   'invoices.ignoreColumn.default': 'Ignore',
+  'invoices.actionColumn': 'Action',
 
   'invoices.removeConfirmTitle': 'Remove this invoice from Google Drive?',
   'invoices.removeConfirmLabel': 'Remove',

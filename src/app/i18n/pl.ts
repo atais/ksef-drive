@@ -160,6 +160,7 @@ export const pl = {
   'invoices.acceptColumn.default': 'Zatwierdź',
   'invoices.ignoreColumn.ignored': 'Przywróć',
   'invoices.ignoreColumn.default': 'Pomiń',
+  'invoices.actionColumn': 'Akcja',
 
   'invoices.removeConfirmTitle': 'Usunąć tę fakturę z Google Drive?',
   'invoices.removeConfirmLabel': 'Usuń',
