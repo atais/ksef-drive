@@ -4,7 +4,7 @@ import {
   requestGoogleAccessToken,
   type GoogleUser,
 } from '../gdrive/googleAuth'
-import { deleteFileByName, readJsonFile, writeJsonFile, type DriveFile } from '../gdrive/driveApi'
+import { deleteFileByName, folderPath, readJsonFile, writeJsonFile, type DriveFile } from '../gdrive/driveApi'
 import { pickFolder } from '../gdrive/folderPicker'
 import { authenticateWithKsef, KsefAuthError, type KsefCredentials } from '../ksef/ksefAuth'
 import { ensureConfigFolder, ensureDefaultArchive, ensureYearFolders } from './archive'
@@ -52,6 +52,8 @@ export class Session {
 
   // Kept in localStorage rather than the archive itself, since it has to be known before the archive can be opened.
   archiveFolder = $state<DriveFile | null>(JSON.parse(localStorage.getItem(ARCHIVE_FOLDER_KEY) ?? 'null'))
+
+  archivePath = $state('')
 
   archiveError = $state<string | null>(null)
 
@@ -101,6 +103,7 @@ export class Session {
     const root = this.archiveFolder ?? (await ensureDefaultArchive(token))
     this.configFolderId = await ensureConfigFolder(token, root.id)
     this.rootFolderId = root.id
+    this.runInBackground(async () => (this.archivePath = await folderPath(token, root.id)))
     await categoriesStore.load(token, this.configFolderId)
     await archiveSettings.load(token, this.configFolderId)
     this.runInBackground(() => ensureYearFolders(token, root.id, categoriesStore.names))
@@ -186,6 +189,7 @@ export class Session {
     this.accessToken = null
     this.configFolderId = null
     this.rootFolderId = null
+    this.archivePath = ''
     this.archiveError = null
     this.ksefCredentials = null
     this.ksefSessionToken = null

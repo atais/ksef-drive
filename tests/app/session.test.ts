@@ -180,6 +180,27 @@ describe('archive when the account opens', () => {
     expect(session.archiveFolder).toEqual({ id: 'gone', name: 'Gone' })
     expect(drive.paths()).toEqual([])
   })
+
+  it('shows the archive path once opened: My Drive down to the archive', async () => {
+    await session.restore()
+    await vi.waitFor(() => expect(session.driveSyncing).toBe(false))
+
+    expect(session.archivePath).toBe('My Drive / KSEFdrive')
+  })
+
+  it('a path that cannot be read leaves the archive open and the path empty', async () => {
+    const network = globalThis.fetch
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+      new URL(String(input)).searchParams.get('fields') === 'name,parents' ? Promise.resolve(driveError500()) : network(input, init)
+    )
+
+    await session.restore()
+    await vi.waitFor(() => expect(session.driveSyncing).toBe(false))
+
+    expect(session.archiveError).toBeNull()
+    expect(session.rootFolderId).toBe(drive.seed('KSEFdrive'))
+    expect(session.archivePath).toBe('')
+  })
 })
 
 const CREDENTIALS = { method: 'certificate' as const, nip: '1234567890', certPem: 'CERT-PEM-MARK', keyPem: 'KEY-PEM-MARK', keyPassword: 'PW-MARK' }

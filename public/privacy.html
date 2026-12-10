@@ -94,11 +94,12 @@
           so the app asks for the full scope.
         </p>
         <p>
-          The app works only inside its archive folder, and only while you are signed in and use it. The archive is the folder
+          The app works only inside its archive folder, except for one path read described below, and only while you are signed in and use it. The archive is the folder
           named <code>KSEFdrive</code> directly in My Drive, unless you pick another folder. The app looks only at the top level
           of My Drive for that name, and creates <code>KSEFdrive</code> there if it is missing. To pick another folder, you use
           Google's folder picker. Google runs that window, and the app receives only the folder's ID and name. The app never
-          looks for another folder by itself.
+          looks for another folder by itself. To show the archive's path in Settings, the app also reads the name and parent IDs
+          of the archive folder and of each folder above it, up to the top folder the app can see, plus My Drive's ID.
         </p>
         <p>
           The app changes files and folders in the archive when you file invoices, upload or delete files, change categories or
@@ -217,11 +218,13 @@
           dlatego aplikacja prosi o pełny zakres.
         </p>
         <p>
-          Aplikacja działa tylko w folderze archiwum i tylko wtedy, gdy jesteś zalogowany i z niej korzystasz. Archiwum to folder
+          Aplikacja działa tylko w folderze archiwum, z wyjątkiem jednego odczytu ścieżki opisanego niżej, i tylko wtedy, gdy jesteś zalogowany i z niej korzystasz. Archiwum to folder
           <code>KSEFdrive</code> znajdujący się bezpośrednio w Moim dysku, chyba że wybierzesz inny folder. Aplikacja szuka tej
           nazwy tylko wśród elementów najwyższego poziomu Mojego dysku i tworzy w nim folder <code>KSEFdrive</code>, jeśli go brakuje.
           Inny folder wybierasz w oknie wyboru folderu Google. Okno prowadzi Google, a aplikacja otrzymuje tylko identyfikator
-          i nazwę folderu. Aplikacja nie szuka sama innego folderu.
+          i nazwę folderu. Aplikacja nie szuka sama innego folderu. Aby pokazać ścieżkę archiwum w Ustawieniach, aplikacja czyta
+          nazwę oraz identyfikatory folderów nadrzędnych dla archiwum i każdego folderu nad nim, aż do najwyższego folderu widocznego
+          dla aplikacji, a także identyfikator Mojego dysku.
         </p>
         <p>
           Aplikacja zmienia pliki i foldery w archiwum, gdy zapisujesz faktury, wysyłasz lub usuwasz pliki, zmieniasz kategorie

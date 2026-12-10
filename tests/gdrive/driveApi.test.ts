@@ -408,6 +408,35 @@ describe('uploadFile', () => {
   })
 })
 
+describe('folderPath', () => {
+  it('joins the names from My Drive down to the folder, and reads My Drive id', async () => {
+    const id = drive.seed('Firma/Michal Siatkowski')
+    expect(await api.folderPath(TOKEN, id)).toBe('My Drive / Firma / Michal Siatkowski')
+    expect(drive.requests).toContain('GET /drive/v3/files/root?fields=id')
+  })
+
+  it('shows a localized My Drive name without an ellipsis', async () => {
+    drive = createFakeDrive(TOKEN, 'Mój dysk')
+    vi.stubGlobal('fetch', drive.fetch)
+    const id = drive.seed('Firma/Michal Siatkowski')
+    expect(await api.folderPath(TOKEN, id)).toBe('Mój dysk / Firma / Michal Siatkowski')
+  })
+
+  it('starts with … when the top folder is not My Drive and has no visible parent (a shared folder)', async () => {
+    const shared = drive.seed('shared-with-me')
+    const child = drive.seed('shared-with-me/2024')
+    drive.hideParents(shared)
+    expect(await api.folderPath(TOKEN, child)).toBe('… / shared-with-me / 2024')
+  })
+
+  it('stops at a folder it has already read (loop guard) and starts with … since no top was reached', async () => {
+    const a = drive.seed('a')
+    const b = drive.seed('a/b')
+    await api.moveFile(TOKEN, a, 'root', b)
+    expect(await api.folderPath(TOKEN, b)).toBe('… / a / b')
+  })
+})
+
 describe('deleteFileByName', () => {
   it('trashes the named file in that folder', async () => {
     const ksef = drive.seed('ksef')

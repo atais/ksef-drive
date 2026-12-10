@@ -45,13 +45,17 @@ afterEach(() => {
 
 function violations(defaultArchive: boolean): string[] {
   const root = session.rootFolderId ?? ''
+  const ancestors = drive.ancestorsOf(root)
   const found: string[] = []
   for (const call of calls) {
     const label = `${call.method} ${call.url.pathname}${call.url.search}`
     const path = call.url.pathname
     const fileId = /\/files\/([^/?]+)$/.exec(path)?.[1]
     if (fileId !== undefined) {
-      if (!drive.within(fileId, root)) found.push(`file id outside archive: ${label}`)
+      const fields = call.url.searchParams.get('fields')
+      const pathName = call.method === 'GET' && fields === 'name,parents' && ancestors.includes(fileId)
+      const rootId = call.method === 'GET' && fields === 'id' && fileId === 'root'
+      if (!drive.within(fileId, root) && !pathName && !rootId) found.push(`file id outside archive: ${label}`)
     } else if (call.method === 'GET') {
       const q = call.url.searchParams.get('q') ?? ''
       const parents = [...q.matchAll(IN_PARENTS)].map((match) => match[1].replace(/\\(.)/g, '$1'))
@@ -97,15 +101,31 @@ describe.each([
     },
   },
 ])('Drive calls during sign-in, archive open and sidebar load: $scenario', ({ archive, defaultArchive, pick }) => {
-  it('stay inside the archive: every q has a parent clause, every id and parent is in the archive', async () => {
+  it('stay inside the archive, except the path reads: every q has a parent clause, every id and parent is in the archive', async () => {
     pick()
 
     await signInAndLoadSidebar()
 
     expect(calls.length).toBeGreaterThan(0)
     expect(session.rootFolderId).not.toBeNull()
+    expect(session.archivePath).not.toBe('')
     expect(violations(defaultArchive)).toEqual([])
     expect(drive.paths().filter((path) => !path.startsWith(`${archive}/`) && path !== `${archive}/`)).toEqual([])
+  })
+
+  it('still fails a whole-Drive query and a read of a folder that is neither in the archive nor above it', async () => {
+    pick()
+    await signInAndLoadSidebar()
+    const elsewhere = drive.seed('Elsewhere')
+    calls.push(
+      { method: 'GET', url: new URL(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent("trashed=false")}`), body: '' },
+      { method: 'GET', url: new URL(`https://www.googleapis.com/drive/v3/files/${elsewhere}?fields=name,parents`), body: '' }
+    )
+
+    expect(violations(defaultArchive)).toEqual([
+      'q without in parents: GET /drive/v3/files?q=trashed%3Dfalse',
+      `file id outside archive: GET /drive/v3/files/${elsewhere}?fields=name,parents`,
+    ])
   })
 })
 

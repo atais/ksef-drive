@@ -65,6 +65,7 @@ Tests live in `tests/`, mirroring `src/` (`tests/app`, `tests/ksef`, `tests/gdri
 **Offline suite (`npm test`)**
 - Pure logic (NIP, dates, categories, invoice filing and naming); the KSeF client (auth and polling, invoice query paging, errors) with `fetch` stubbed; Drive-touching app code and the `.svelte.ts` stores against the fake Drive. No offline test calls the network.
 - Drive scope audit (`tests/app/driveScope.test.ts`): sign-in, archive open and sidebar load against the fake Drive. See [Drive access](#drive-access).
+- Path display (`folderPath` in `tests/gdrive/driveApi.test.ts`, `archivePath` in `tests/app/session.test.ts`): the chain from My Drive, a localized My Drive name with no ellipsis, a shared top folder with `…`, the loop guard, and a path read that fails while the archive still opens.
 - Sidebar marker search (`tests/app/folderTree.test.ts`): a marker under a month is found, a same-named marker elsewhere is not, and 60 months are queried in chunks of 40 parents.
 - Not covered: `.svelte` markup and rendering. There is no DOM environment (`package.json` has no jsdom or happy-dom).
 
@@ -169,12 +170,13 @@ The `drive` scope is restricted ([Drive scopes](https://developers.google.com/wo
 
 The app requests the full `drive` scope (`DRIVE_SCOPE`, `src/app/session.svelte.ts:18`). Google's Drive scope list has no permission that covers all files in a folder of your choice ([Google's Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)). The narrower `drive.file` scope covers files the app creates or the user opens with it. Google's text for it does not mention folders or their children. Design note (project intent, not a Google fact): the archive's `.config` files are meant to be editable by hand in Drive.
 
-The app reads and writes only inside the archive folder:
+The app reads and writes only inside the archive folder, except for the path read described below:
 
 - The archive is the picked folder, or by default the folder `KSEFdrive` that sits directly in My Drive root. The app never searches for any other folder (`src/app/archive.ts:9-10`).
 - The default lookup lists only the root's direct children named `KSEFdrive`, and creates the folder in root when it is missing (`src/gdrive/driveApi.ts:77-79`, `:156-173`).
 - Every Drive list query names a parent with `in parents`, so no query runs over the whole Drive (`src/gdrive/driveApi.ts:51-111`).
 - `tests/app/driveScope.test.ts` enforces this in the offline suite. It runs sign-in, archive open and sidebar load against the fake Drive. It fails on a list query without `in parents` or whose parent is outside the archive, on a file ID or parent outside the archive, and on a create outside the archive other than `KSEFdrive` under root. It also checks that a picked folder that cannot be opened takes no credentials write into the previous session's folder. Filing and the Files page are covered by their own unit tests, not by this one.
+- The one read outside the archive is the path shown in Settings. `folderPath` (`src/gdrive/driveApi.ts:240`) reads the name and parents of each folder above the archive, up to the top folder, and then My Drive's ID with `GET files/root?fields=id`. The audit allows only those reads: the archive's ancestors (`ancestorsOf` in `tests/support/fakeDrive.ts`) and that one ID request.
 
 ## Behaviour
 
@@ -182,8 +184,8 @@ The app reads and writes only inside the archive folder:
 
 - The archive is the picked folder, or by default the folder `KSEFdrive` directly in My Drive root. Choosing a folder opens Google's folder picker (`src/gdrive/folderPicker.ts:43-65`). The picker returns only the folder's ID and name (`folderPicker.ts:57`).
 - Opening the archive creates `.config` inside it, and the folders for the current year (UTC): twelve month folders, each with a folder per category (`src/app/archive.ts:13-38`, `src/app/session.svelte.ts:102-106`). Adding a category creates its folder in every existing month (`src/app/categoriesStore.svelte.ts:98-101`, `src/app/archive.ts:89-96`).
-- An unusable picked folder sets `archiveError` and keeps the pick. The app does not switch to another folder (`src/app/session.svelte.ts:100-102`, `:147-149`). Use default clears the pick and reloads (`src/ArchiveLocation.svelte:27-31`, `src/app/session.svelte.ts:116-120`).
-- Settings shows the picked folder's name, or `Default (KSEFdrive)` (`src/ArchiveLocation.svelte:24-26`). It shows no path, and the app reads no folder above the archive.
+- An unusable picked folder sets `archiveError` and keeps the pick. The app does not switch to another folder (`src/app/session.svelte.ts:100-102`, `:146-152`). Use default clears the pick and reloads (`src/ArchiveLocation.svelte:27-31`, `src/app/session.svelte.ts:119-123`).
+- Settings shows the archive's full path, such as `My Drive / Firma / Faktury`. The path comes from `folderPath` (`src/gdrive/driveApi.ts:240`) and is set in the background (`src/app/session.svelte.ts:106`). Until it loads, or if it cannot be read, Settings shows the picked folder's name, or `Default (KSEFdrive)` (`src/ArchiveLocation.svelte:25`).
 - Sidebar completion markers are searched only in the archive's month folders, by parent ID, 40 parents per query (`src/app/folderTree.svelte.ts:44-47`, `src/gdrive/driveApi.ts:86-101`).
 - Deleting moves files and folders to the Drive trash (`src/gdrive/driveApi.ts:123-130`).
 
@@ -233,3 +235,4 @@ Drive listings, metadata and downloads give up after 60 s. Uploads give up after
 - An invoice filed on the Invoices page while its category is being removed can be trashed with the folder while its entry stays accepted. Filing and category removal share no lock.
 - Sign-out and tab close do not cover a filing whose XML is still copying to Drive. Its DB write is queued only after the copy, so a reload in between can leave the XML on Drive with the invoice not marked accepted.
 - The NIP check is shape-only: `isValidNip` (`src/ksef/nip.ts`) accepts any ten digits, including a wrong checksum.
+- The path in Settings starts with `…` when its top folder is not My Drive and its parent is not visible, as for a shared folder (`folderPath`, `src/gdrive/driveApi.ts:240`). The path is only as complete as the parents the token can read.

@@ -42,6 +42,8 @@ export interface FakeDrive {
   setCreatedTime(id: string, createdTime: string): void
   paths(): string[]
   within(id: string, rootId: string): boolean
+  ancestorsOf(id: string): string[]
+  hideParents(id: string): void
   entriesAt(path: string): Array<{ id: string; mimeType: string }>
   textAt(path: string): string
   bytesAt(path: string): Bytes
@@ -206,7 +208,8 @@ function allowParams(url: URL, allowed: string[]): void {
   for (const key of url.searchParams.keys()) if (!allowed.includes(key)) refuse(`query parameter ${key} not modelled`)
 }
 
-export function createFakeDrive(token = 'test-token'): FakeDrive {
+export function createFakeDrive(token = 'test-token', rootName = 'My Drive'): FakeDrive {
+  const root: Node = { ...ROOT_NODE, name: rootName }
   const nodes = new Map<string, Node>()
   const requests: string[] = []
   const unsupported: string[] = []
@@ -247,7 +250,7 @@ export function createFakeDrive(token = 'test-token'): FakeDrive {
   }
 
   const findNode = (id: string): Node => {
-    if (id === ROOT) return ROOT_NODE
+    if (id === ROOT) return root
     const node = nodes.get(id)
     if (!node) notFound(id)
     return node
@@ -479,6 +482,18 @@ export function createFakeDrive(token = 'test-token'): FakeDrive {
         return depth < 100 && node !== undefined && node.parents.some(pid => walk(pid, depth + 1))
       }
       return walk(id, 0)
+    },
+    ancestorsOf: id => {
+      const found: string[] = []
+      let node = nodes.get(id)
+      while (node?.parents[0] !== undefined && found.length < 100) {
+        found.push(node.parents[0])
+        node = nodes.get(node.parents[0])
+      }
+      return found
+    },
+    hideParents: id => {
+      findNode(id).parents = []
     },
     entriesAt: path =>
       live()

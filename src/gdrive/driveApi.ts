@@ -237,6 +237,33 @@ export async function uploadFile(accessToken: string, folderId: string, file: Fi
   return response.json()
 }
 
+export async function folderPath(accessToken: string, folderId: string): Promise<string> {
+  const names: string[] = []
+  const visited = new Set<string>()
+  let current: string | undefined = folderId
+  let top: string | undefined
+  while (current && !visited.has(current)) {
+    visited.add(current)
+    const response = await driveFetch(accessToken, `${DRIVE_API}/files/${current}?fields=name,parents`)
+    const data: { name: string; parents?: string[] } = await response.json()
+    names.unshift(data.name)
+    const parent = data.parents?.[0]
+    if (!parent) top = current
+    current = parent
+  }
+  // A top folder with no visible parent is My Drive or a folder whose parent this token cannot see (a shared folder).
+  // Only My Drive's own id is shown without the ellipsis; its name is localized, so it is never compared.
+  const rootId = await myDriveRootId(accessToken)
+  if (top !== rootId) names.unshift('…')
+  return names.join(' / ')
+}
+
+async function myDriveRootId(accessToken: string): Promise<string> {
+  const response = await driveFetch(accessToken, `${DRIVE_API}/files/root?fields=id`)
+  const data: { id: string } = await response.json()
+  return data.id
+}
+
 export async function deleteFileByName(accessToken: string, folderId: string, filename: string): Promise<void> {
   const copies = await findFiles(accessToken, folderId, filename)
   await Promise.all(copies.map((copy) => deleteFile(accessToken, copy.id)))
