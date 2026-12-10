@@ -11,6 +11,7 @@ const DASH = 45
 const CRLF_CRLF = [CR, LF, CR, LF]
 const STRING = String.raw`'((?:[^'\\]|\\[\\'])*)'`
 const IN_PARENTS = new RegExp(`^${STRING} in parents$`)
+const PARENS = /^\((.+)\)$/
 const COMPARE = new RegExp(`^(name|mimeType)\\s*(!?=)\\s*${STRING}$`)
 const TRASHED = /^trashed\s*=\s*(true|false)$/
 const encoder = new TextEncoder()
@@ -38,10 +39,9 @@ export interface FakeDrive {
   requests: string[]
   unsupported: string[]
   seed(path: string, text?: string): string
-  hideMetadata(id: string): void
-  hideParents(id: string): void
   setCreatedTime(id: string, createdTime: string): void
   paths(): string[]
+  within(id: string, rootId: string): boolean
   entriesAt(path: string): Array<{ id: string; mimeType: string }>
   textAt(path: string): string
   bytesAt(path: string): Bytes
@@ -208,8 +208,6 @@ function allowParams(url: URL, allowed: string[]): void {
 
 export function createFakeDrive(token = 'test-token'): FakeDrive {
   const nodes = new Map<string, Node>()
-  const hidden = new Set<string>()
-  const noParents = new Set<string>()
   const requests: string[] = []
   const unsupported: string[] = []
   let nextId = 1
@@ -282,7 +280,7 @@ export function createFakeDrive(token = 'test-token'): FakeDrive {
       if (field === 'name') out.name = node.name
       if (field === 'mimeType') out.mimeType = node.mimeType
       if (field === 'createdTime') out.createdTime = node.createdTime
-      if (field === 'parents' && node.parents.length > 0 && !noParents.has(node.id)) out.parents = node.parents
+      if (field === 'parents' && node.parents.length > 0) out.parents = node.parents
     }
     return out
   }
@@ -298,6 +296,15 @@ export function createFakeDrive(token = 'test-token'): FakeDrive {
       if (inParent) {
         const parentId = unquote(inParent[1])
         return (node: Node) => node.parents.includes(parentId)
+      }
+      const group = PARENS.exec(clause)
+      if (group) {
+        const parentIds = group[1].split(' or ').map(alternative => {
+          const member = IN_PARENTS.exec(alternative)
+          if (!member) return refuse(`unsupported q group "${clause}"`)
+          return unquote(member[1])
+        })
+        return (node: Node) => parentIds.some(parentId => node.parents.includes(parentId))
       }
       const compare = COMPARE.exec(clause)
       if (compare) {
@@ -333,7 +340,6 @@ export function createFakeDrive(token = 'test-token'): FakeDrive {
 
   const getOne = (url: URL, id: string): Response => {
     allowParams(url, ['alt', 'fields'])
-    if (hidden.has(id)) notFound(id)
     const node = findNode(id)
     const alt = url.searchParams.get('alt')
     if (alt === 'media') {
@@ -462,16 +468,18 @@ export function createFakeDrive(token = 'test-token'): FakeDrive {
     requests,
     unsupported,
     seed,
-    hideMetadata: id => {
-      hidden.add(id)
-    },
-    hideParents: id => {
-      noParents.add(id)
-    },
     setCreatedTime: (id, createdTime) => {
       findNode(id).createdTime = createdTime
     },
     paths: () => live().map(node => pathOf(node) + (node.mimeType === FOLDER ? '/' : '')).sort(),
+    within: (id, rootId) => {
+      const walk = (current: string, depth: number): boolean => {
+        if (current === rootId) return true
+        const node = nodes.get(current)
+        return depth < 100 && node !== undefined && node.parents.some(pid => walk(pid, depth + 1))
+      }
+      return walk(id, 0)
+    },
     entriesAt: path =>
       live()
         .filter(node => pathOf(node) === path)

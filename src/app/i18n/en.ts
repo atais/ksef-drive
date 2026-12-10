@@ -13,7 +13,7 @@ export const en: Record<keyof typeof pl, string> = {
   'landing.feature4.title': 'Keep a copy on Google Drive',
   'landing.feature4.description': 'Every invoice lands in the right year and month folder on your Drive.',
   'landing.feature5.title': 'Your data stays with you',
-  'landing.feature5.description': "The app has no access to your data — everything happens in your browser.",
+  'landing.feature5.description': "The KSeF Worker code stores nothing. Your invoices and settings live in your own Google Drive, and the app runs in your browser.",
   'landing.screenshotPlaceholder': 'Screenshot coming soon',
 
   'nav.ksef': 'KSEF',
@@ -38,6 +38,7 @@ export const en: Record<keyof typeof pl, string> = {
   'app.ksefConnectFailed': 'Could not connect to KSEF',
 
   'footer.github': 'GitHub',
+  'footer.privacy': 'Privacy policy',
 
   'confirm.cancel': 'Cancel',
   'confirm.confirm': 'Confirm',
@@ -98,7 +99,7 @@ export const en: Record<keyof typeof pl, string> = {
   'settings.archiveHint': 'Pick the Drive folder to use as the archive root (it holds .config and the year folders). Existing files are not moved.',
   'settings.archiveChoose': 'Choose folder',
   'settings.archiveUseDefault': 'Use default',
-  'settings.archiveDefault': 'Default (ksef-drive)',
+  'settings.archiveDefault': 'Default (KSEFdrive)',
   'settings.archiveFailedLoad': 'Failed to open folder picker',
   'settings.completionTitle': 'Month complete marker',
   'settings.completionHint': 'A file with this name in a month folder tells your accountant that month is ready. Months that have it get a green check in the sidebar, including ones you add in Drive yourself.',

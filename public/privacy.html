@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Privacy policy: KSEF drive</title>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --fg: #1f2937;
+        --muted: #4b5563;
+        --link: #1d4ed8;
+        --border: #e5e7eb;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #0b1120;
+          --fg: #e5e7eb;
+          --muted: #9ca3af;
+          --link: #93c5fd;
+          --border: #1f2937;
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #0b1120;
+        --fg: #e5e7eb;
+        --muted: #9ca3af;
+        --link: #93c5fd;
+        --border: #1f2937;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      main {
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 2rem 16px 3rem;
+      }
+      h1 {
+        font-size: 1.7rem;
+        margin: 0 0 0.4rem;
+      }
+      h2 {
+        font-size: 1.1rem;
+        margin: 1.8rem 0 0.4rem;
+      }
+      p,
+      li {
+        margin: 0.5rem 0;
+      }
+      ul {
+        padding-left: 1.25rem;
+      }
+      a {
+        color: var(--link);
+        overflow-wrap: anywhere;
+      }
+      code {
+        font-size: 0.9em;
+        overflow-wrap: anywhere;
+      }
+      .meta {
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+      section + section {
+        margin-top: 3rem;
+        padding-top: 2rem;
+        border-top: 1px solid var(--border);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section id="en" lang="en">
+        <h1>Privacy policy</h1>
+        <p class="meta">Effective date: 2026-12-10. <a href="#pl">Polski</a></p>
+
+        <h2>What this app is</h2>
+        <p>
+          KSEF drive is a web app that runs in your browser. It loads invoices from the Polish KSeF API and saves them to
+          your Google Drive. The source code is published on GitHub under the PolyForm Noncommercial License 1.0.0. The app
+          is at <a href="https://atais.github.io/ksef-drive/">https://atais.github.io/ksef-drive/</a>.
+        </p>
+
+        <h2>Google data the app accesses</h2>
+        <p>
+          The scope <code>https://www.googleapis.com/auth/drive</code> gives the app full access to your Google Drive.
+          Google offers no Drive permission that covers all files in a folder of your choice (<a href="https://developers.google.com/workspace/drive/api/guides/api-specific-auth">Google's Drive scopes</a>),
+          so the app asks for the full scope.
+        </p>
+        <p>
+          The app works only inside its archive folder, and only while you are signed in and use it. The archive is the folder
+          named <code>KSEFdrive</code> directly in My Drive, unless you pick another folder. The app looks only at the top level
+          of My Drive for that name, and creates <code>KSEFdrive</code> there if it is missing. To pick another folder, you use
+          Google's folder picker. Google runs that window, and the app receives only the folder's ID and name. The app never
+          looks for another folder by itself.
+        </p>
+        <p>
+          The app changes files and folders in the archive when you file invoices, upload or delete files, change categories or
+          settings, or save KSeF credentials. Opening the archive also changes it: on sign-in and on each page load while you are
+          signed in, the app creates the <code>KSEFdrive</code> folder in My Drive if it is missing (only when you have not picked
+          a folder), the <code>.config</code> folder, and the folders for the current year (UTC): twelve months, each with a folder
+          per category. Opening the archive also reads its settings, its categories and the KSeF credentials file. When the sidebar
+          loads, the app reads the archive's folders and looks for completion markers in the archive's month folders only. If the
+          picked folder cannot be opened, the app shows an error and does not switch to another folder.
+        </p>
+        <p>
+          The scopes <code>userinfo.profile</code> and <code>userinfo.email</code> let the app show which Google account is
+          signed in.
+        </p>
+
+        <h2>Where Google data goes</h2>
+        <p>
+          Your browser sends requests to Google directly: sign-in and tokens, the Drive API, the account info request and the
+          folder picker. The developer runs no server that receives Google data.
+        </p>
+
+        <h2>KSeF</h2>
+        <p>
+          The app sends KSeF requests (sign-in, invoice queries and invoice XML downloads) through a Cloudflare Worker. The
+          Worker forwards each request to <code>https://api.ksef.mf.gov.pl/v2</code> and returns KSeF's response, so invoice
+          data passes through it. It forwards the request method, the body, the Content-Type header and the Authorization
+          header. It serves requests only from <code>https://atais.github.io</code>. The Worker code in the repository
+          stores nothing.
+        </p>
+        <p>Signing with your certificate (XAdES) and rendering PDF files happen in your browser.</p>
+
+        <h2>KSeF certificate</h2>
+        <p>
+          To sign in to KSeF, you enter a certificate, its private key, the key password and your NIP (tax ID). The app saves them as the plain
+          JSON file <code>ksef_credentials.json</code> in the <code>.config</code> folder of your Drive. The app does not
+          encrypt this file. It reads the file from Drive each time it restores your session.
+        </p>
+
+        <h2>Browser storage</h2>
+        <ul>
+          <li>
+            sessionStorage key <code>gdrive_session</code>: the Google access token, your name and email.
+          </li>
+          <li>localStorage key <code>ksef-drive-archive-folder</code>: the archive folder you picked (its ID and name).</li>
+          <li>localStorage key <code>ksef-drive-lang</code>: your chosen language.</li>
+        </ul>
+        <p>
+          Sign-out clears the session and the archive folder choice, then reloads the page. The language choice stays. Sign-out
+          does not revoke the app's access at Google. Use the link in the section on deletion below for that.
+        </p>
+
+        <h2>Cookies, analytics and sharing</h2>
+        <p>
+          The app sets no cookies and includes no analytics, advertising or tracking code. The app does not share your data.
+          Invoice and Drive data goes only to Google and to KSeF. KSeF traffic goes through the Cloudflare Worker relay, as described above.
+        </p>
+
+        <h2>Limited Use</h2>
+        <p>
+          The app's use and transfer of information received from Google APIs adheres to the
+          <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+          including the Limited Use requirements.
+        </p>
+
+        <h2>Who can read your data</h2>
+        <p>
+          The developer has no access to your Google Drive data. The app sends that data only between your browser and Google.
+        </p>
+
+        <h2>Retention and deletion</h2>
+        <p>
+          Your files stay in your Google Drive. The app keeps no copy on any server. Files the app deletes go to the Drive
+          trash.
+        </p>
+        <p>To delete invoices, settings or the KSeF credentials file, delete them in Drive.</p>
+        <p>
+          To remove the app's access to your Google account, open
+          <a href="https://myaccount.google.com/permissions"
+            >https://myaccount.google.com/permissions</a
+          >
+          and remove the app there.
+        </p>
+
+        <h2>Changes</h2>
+        <p>
+          This policy is the file <code>public/privacy.html</code> in the repository on GitHub. Git history shows earlier
+          versions.
+        </p>
+
+        <h2>Contact</h2>
+        <p>Questions and requests: <a href="https://github.com/atais/ksef-drive/issues">https://github.com/atais/ksef-drive/issues</a>.</p>
+
+        <h2 id="terms-en">Terms of use</h2>
+        <p>
+          As far as the law allows, the software comes as is, without any warranty or condition. It is licensed under the PolyForm Noncommercial License
+          1.0.0, which permits noncommercial use only.
+        </p>
+        <p><a href="https://atais.github.io/ksef-drive/">Back to the app</a></p>
+      </section>
+
+      <section id="pl" lang="pl">
+        <h1>Polityka prywatności</h1>
+        <p class="meta">Data wejścia w życie: 2026-12-10. <a href="#en">English</a></p>
+
+        <h2>Czym jest ta aplikacja</h2>
+        <p>
+          KSEF drive to aplikacja internetowa działająca w przeglądarce. Pobiera faktury z polskiego API KSeF i zapisuje je
+          na Twoim Dysku Google. Kod źródłowy jest opublikowany na GitHubie na licencji PolyForm Noncommercial License 1.0.0.
+          Aplikacja działa pod adresem <a href="https://atais.github.io/ksef-drive/">https://atais.github.io/ksef-drive/</a>.
+        </p>
+
+        <h2>Dane Google, do których aplikacja ma dostęp</h2>
+        <p>
+          Zakres <code>https://www.googleapis.com/auth/drive</code> daje aplikacji pełny dostęp do Twojego Dysku Google.
+          Google nie oferuje uprawnienia do Dysku, które obejmuje wszystkie pliki w wybranym przez Ciebie folderze (<a href="https://developers.google.com/workspace/drive/api/guides/api-specific-auth">zakresy Dysku Google</a>),
+          dlatego aplikacja prosi o pełny zakres.
+        </p>
+        <p>
+          Aplikacja działa tylko w folderze archiwum i tylko wtedy, gdy jesteś zalogowany i z niej korzystasz. Archiwum to folder
+          <code>KSEFdrive</code> znajdujący się bezpośrednio w Moim dysku, chyba że wybierzesz inny folder. Aplikacja szuka tej
+          nazwy tylko wśród elementów najwyższego poziomu Mojego dysku i tworzy w nim folder <code>KSEFdrive</code>, jeśli go brakuje.
+          Inny folder wybierasz w oknie wyboru folderu Google. Okno prowadzi Google, a aplikacja otrzymuje tylko identyfikator
+          i nazwę folderu. Aplikacja nie szuka sama innego folderu.
+        </p>
+        <p>
+          Aplikacja zmienia pliki i foldery w archiwum, gdy zapisujesz faktury, wysyłasz lub usuwasz pliki, zmieniasz kategorie
+          lub ustawienia albo zapisujesz dane certyfikatu KSeF. Otwarcie archiwum też je zmienia: przy logowaniu i przy każdym
+          załadowaniu strony, gdy jesteś zalogowany, aplikacja tworzy brakujący folder <code>KSEFdrive</code> na Moim dysku (tylko
+          wtedy, gdy nie wybrałeś innego folderu), folder <code>.config</code> oraz foldery bieżącego roku (data UTC): dwanaście
+          miesięcy, a w każdym miesiącu folder dla każdej kategorii. Otwarcie archiwum czyta też ustawienia, kategorie i plik z danymi
+          KSeF. Gdy ładuje się panel boczny, aplikacja czyta foldery archiwum i szuka znaczników kompletności tylko w folderach
+          miesięcy w archiwum. Jeśli wybranego folderu nie da się otworzyć, aplikacja pokazuje błąd i nie przełącza się na inny folder.
+        </p>
+        <p>
+          Zakresy <code>userinfo.profile</code> i <code>userinfo.email</code> pozwalają aplikacji pokazać, które konto Google
+          jest zalogowane.
+        </p>
+
+        <h2>Dokąd trafiają dane Google</h2>
+        <p>
+          Przeglądarka wysyła żądania do Google bezpośrednio: logowanie i tokeny, API Dysku, dane konta oraz wybór folderu.
+          Deweloper nie prowadzi serwera, który odbiera dane Google.
+        </p>
+
+        <h2>KSeF</h2>
+        <p>
+          Aplikacja wysyła żądania do KSeF (logowanie, zapytania o faktury i pobieranie XML faktur) przez Cloudflare Worker.
+          Worker przekazuje każde żądanie do <code>https://api.ksef.mf.gov.pl/v2</code> i zwraca odpowiedź KSeF, więc dane
+          faktur przechodzą przez niego. Przekazuje metodę żądania, treść, nagłówek Content-Type i nagłówek Authorization.
+          Obsługuje żądania tylko z <code>https://atais.github.io</code>. Kod Workera w repozytorium niczego nie zapisuje.
+        </p>
+        <p>Podpisywanie XAdES certyfikatem i generowanie plików PDF odbywają się w przeglądarce.</p>
+
+        <h2>Certyfikat KSeF</h2>
+        <p>
+          Do logowania w KSeF wpisujesz certyfikat, jego klucz prywatny, hasło do klucza i swój NIP. Aplikacja zapisuje je jako zwykły
+          plik JSON <code>ksef_credentials.json</code> w folderze <code>.config</code> na Twoim Dysku. Aplikacja nie szyfruje
+          tego pliku. Przy każdym przywróceniu sesji odczytuje go z Dysku.
+        </p>
+
+        <h2>Pamięć przeglądarki</h2>
+        <ul>
+          <li>
+            sessionStorage, klucz <code>gdrive_session</code>: token dostępu Google, imię i e-mail.
+          </li>
+          <li>localStorage, klucz <code>ksef-drive-archive-folder</code>: wybrany folder archiwum (identyfikator i nazwa).</li>
+          <li>localStorage, klucz <code>ksef-drive-lang</code>: wybrany język.</li>
+        </ul>
+        <p>
+          Wylogowanie czyści sesję i wybór folderu archiwum, a potem przeładowuje stronę. Wybór języka zostaje. Wylogowanie
+          nie odbiera aplikacji dostępu na koncie Google. Zrobisz to pod adresem podanym w sekcji o usuwaniu danych.
+        </p>
+
+        <h2>Pliki cookie, analityka i udostępnianie</h2>
+        <p>
+          Aplikacja nie ustawia plików cookie i nie zawiera kodu analityki, reklam ani śledzenia. Aplikacja nie udostępnia danych.
+          Dane faktur i Dysku trafiają tylko do Google i do KSeF. Ruch do KSeF idzie przez przekaźnik Cloudflare Worker, jak opisano wyżej.
+        </p>
+
+        <h2>Ograniczone użycie</h2>
+        <p>
+          Użycie i przekazywanie informacji uzyskanych z interfejsów API Google przez aplikację jest zgodne z
+          <a href="https://developers.google.com/terms/api-services-user-data-policy">Polityką danych użytkownika w usługach API Google (Google API Services User Data Policy)</a>,
+          w tym z wymogami ograniczonego użycia (Limited Use).
+        </p>
+
+        <h2>Kto może czytać Twoje dane</h2>
+        <p>
+          Deweloper nie ma dostępu do danych z Twojego Dysku Google. Aplikacja przesyła te dane wyłącznie między przeglądarką
+          a Google.
+        </p>
+
+        <h2>Przechowywanie i usuwanie</h2>
+        <p>
+          Pliki zostają na Twoim Dysku Google. Aplikacja nie zachowuje kopii na żadnym serwerze. Pliki, które aplikacja usuwa,
+          trafiają do kosza Dysku.
+        </p>
+        <p>Aby usunąć faktury, ustawienia lub plik z certyfikatem KSeF, usuń je na Dysku.</p>
+        <p>
+          Aby odebrać aplikacji dostęp do konta Google, otwórz
+          <a href="https://myaccount.google.com/permissions"
+            >https://myaccount.google.com/permissions</a
+          >
+          i usuń aplikację z listy.
+        </p>
+
+        <h2>Zmiany</h2>
+        <p>
+          Ta polityka to plik <code>public/privacy.html</code> w repozytorium na GitHubie. Historia Git pokazuje wcześniejsze
+          wersje.
+        </p>
+
+        <h2>Kontakt</h2>
+        <p>Pytania i prośby: <a href="https://github.com/atais/ksef-drive/issues">https://github.com/atais/ksef-drive/issues</a>.</p>
+
+        <h2 id="terms-pl">Warunki korzystania</h2>
+        <p>
+          W zakresie dozwolonym przez prawo oprogramowanie jest udostępniane w stanie „as is”, bez jakiejkolwiek gwarancji ani warunków. Jest objęte licencją PolyForm
+          Noncommercial License 1.0.0, która dopuszcza wyłącznie użytek niekomercyjny.
+        </p>
+        <p><a href="https://atais.github.io/ksef-drive/">Powrót do aplikacji</a></p>
+      </section>
+    </main>
+  </body>
+</html>

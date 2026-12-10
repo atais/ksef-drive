@@ -64,6 +64,8 @@ Tests live in `tests/`, mirroring `src/` (`tests/app`, `tests/ksef`, `tests/gdri
 
 **Offline suite (`npm test`)**
 - Pure logic (NIP, dates, categories, invoice filing and naming); the KSeF client (auth and polling, invoice query paging, errors) with `fetch` stubbed; Drive-touching app code and the `.svelte.ts` stores against the fake Drive. No offline test calls the network.
+- Drive scope audit (`tests/app/driveScope.test.ts`): sign-in, archive open and sidebar load against the fake Drive. See [Drive access](#drive-access).
+- Sidebar marker search (`tests/app/folderTree.test.ts`): a marker under a month is found, a same-named marker elsewhere is not, and 60 months are queried in chunks of 40 parents.
 - Not covered: `.svelte` markup and rendering. There is no DOM environment (`package.json` has no jsdom or happy-dom).
 
 **Fake Drive (`tests/support/fakeDrive.ts`)**
@@ -118,6 +120,10 @@ Repo Settings → Secrets and variables → Actions. The build reads these four:
 
 Owner to confirm: Repo Settings → Pages → Source. The repo does not show this setting.
 
+### 4. Privacy policy
+
+`public/privacy.html` is copied to `dist/` by Vite and published with the app at `https://atais.github.io/ksef-drive/privacy.html`. The footer links to it on the landing page and in the app. The Branding step in the Google OAuth setup points to this URL.
+
 ## Architecture
 
 Three isolated layers (peers don't import each other):
@@ -137,14 +143,49 @@ Components read state from `app/` singletons (`session`, `navigation`, `categori
 2. Create new project
 3. Enable APIs:
    - Google Drive API
+   - Google Picker API (archive folder chooser)
    - (Optional) Google Identity Services (auto-enabled)
 4. Create OAuth 2.0 Client ID:
    - Application type: **Web application**
    - Authorized JavaScript origins: `http://localhost:5173`, `https://atais.github.io`
    - Authorized redirect URIs: `https://atais.github.io/ksef-drive/`
 5. Download JSON credentials → rename to `.env.local`, extract `VITE_GOOGLE_CLIENT_ID`
+6. Google Auth Platform → Data Access: add the three scopes the app requests (`DRIVE_SCOPE` in `src/app/session.svelte.ts`):
+   - `https://www.googleapis.com/auth/drive`
+   - `https://www.googleapis.com/auth/userinfo.profile`
+   - `https://www.googleapis.com/auth/userinfo.email`
+7. Google Auth Platform → Audience: user type **External**, publishing status **In production**.
+8. Google Auth Platform → Branding:
+   - Application home page: `https://atais.github.io/ksef-drive/`
+   - Privacy policy link: `https://atais.github.io/ksef-drive/privacy.html` (served from `public/privacy.html`)
+   - Authorized domains: `atais.github.io`
+
+   Google says these links "are required for all external production apps" ([support](https://support.google.com/cloud/answer/15549049)). The same page says the homepage "must be hosted on a verified domain you own". Whether `github.io` meets that rule is not verified.
+9. Credentials → API key for `VITE_GOOGLE_API_KEY`: restrict it to the Google Picker API and to the HTTP referrers `http://localhost:5173/*` and `https://atais.github.io/*`. `VITE_GOOGLE_APP_ID` is the Picker app ID (`src/gdrive/folderPicker.ts`). Which Google value it takes (project number or other) is not verified. Whether the Picker also needs `https://docs.google.com/*` as a referrer is not verified: Google's Picker guide names it, and the Picker loaded with the list above.
+
+The `drive` scope is restricted ([Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)). Google's [unverified apps](https://support.google.com/cloud/answer/7454865) page says the app "might display an 'unverified app' screen before it displays the consent screen", and its quota table says "100 new users in total, after the app presents the unverified app screen". Whether users who only see that screen count toward the cap is not verified. The [user cap](https://support.google.com/cloud/answer/15549945) "applies over the entire lifetime of the project, and it cannot be reset or changed."
+
+## Drive access
+
+The app requests the full `drive` scope (`DRIVE_SCOPE`, `src/app/session.svelte.ts:18`). Google's Drive scope list has no permission that covers all files in a folder of your choice ([Google's Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)). The narrower `drive.file` scope covers files the app creates or the user opens with it. Google's text for it does not mention folders or their children. Design note (project intent, not a Google fact): the archive's `.config` files are meant to be editable by hand in Drive.
+
+The app reads and writes only inside the archive folder:
+
+- The archive is the picked folder, or by default the folder `KSEFdrive` that sits directly in My Drive root. The app never searches for any other folder (`src/app/archive.ts:9-10`).
+- The default lookup lists only the root's direct children named `KSEFdrive`, and creates the folder in root when it is missing (`src/gdrive/driveApi.ts:77-79`, `:156-173`).
+- Every Drive list query names a parent with `in parents`, so no query runs over the whole Drive (`src/gdrive/driveApi.ts:51-111`).
+- `tests/app/driveScope.test.ts` enforces this in the offline suite. It runs sign-in, archive open and sidebar load against the fake Drive. It fails on a list query without `in parents` or whose parent is outside the archive, on a file ID or parent outside the archive, and on a create outside the archive other than `KSEFdrive` under root. It also checks that a picked folder that cannot be opened takes no credentials write into the previous session's folder. Filing and the Files page are covered by their own unit tests, not by this one.
 
 ## Behaviour
+
+### Archive folder
+
+- The archive is the picked folder, or by default the folder `KSEFdrive` directly in My Drive root. Choosing a folder opens Google's folder picker (`src/gdrive/folderPicker.ts:43-65`). The picker returns only the folder's ID and name (`folderPicker.ts:57`).
+- Opening the archive creates `.config` inside it, and the folders for the current year (UTC): twelve month folders, each with a folder per category (`src/app/archive.ts:13-38`, `src/app/session.svelte.ts:102-106`). Adding a category creates its folder in every existing month (`src/app/categoriesStore.svelte.ts:98-101`, `src/app/archive.ts:89-96`).
+- An unusable picked folder sets `archiveError` and keeps the pick. The app does not switch to another folder (`src/app/session.svelte.ts:100-102`, `:147-149`). Use default clears the pick and reloads (`src/ArchiveLocation.svelte:27-31`, `src/app/session.svelte.ts:116-120`).
+- Settings shows the picked folder's name, or `Default (KSEFdrive)` (`src/ArchiveLocation.svelte:24-26`). It shows no path, and the app reads no folder above the archive.
+- Sidebar completion markers are searched only in the archive's month folders, by parent ID, 40 parents per query (`src/app/folderTree.svelte.ts:44-47`, `src/gdrive/driveApi.ts:86-101`).
+- Deleting moves files and folders to the Drive trash (`src/gdrive/driveApi.ts:123-130`).
 
 ### KSeF credentials
 
@@ -161,7 +202,7 @@ Status meanings: the status table in `open-api.json` (`AuthenticationOperationSt
 
 ### Sign-out
 
-Sign-out clears the Google token kept in `sessionStorage`, forgets the picked archive folder and reloads the page. It does not call `google.accounts.oauth2.revoke`. Revoking removes consent for every scope the user granted, so the next sign-in would ask for consent again ([Google guide](https://developers.google.com/identity/oauth2/web/guides/use-token-model)).
+Sign-out clears the Google token kept in `sessionStorage`, forgets the picked archive folder, so the next sign-in opens `KSEFdrive` again, and reloads the page. It does not call `google.accounts.oauth2.revoke`. Revoking removes consent for every scope the user granted, so the next sign-in would ask for consent again ([Google guide](https://developers.google.com/identity/oauth2/web/guides/use-token-model)).
 
 ### Sign-out and tab close during saves
 
@@ -185,7 +226,9 @@ Drive listings, metadata and downloads give up after 60 s. Uploads give up after
 - Client-side OAuth only. The Cloudflare Worker in `worker/` is a CORS proxy for the KSeF API in production builds, not a backend.
 - KSeF requires Polish tax ID + credentials
 - Drive folder listings return at most 1000 entries: `queryFiles` (`src/gdrive/driveApi.ts`) reads one page and does not follow `nextPageToken`. The expected-to-fail test in `driveApi.test.ts` records it.
-- When Drive already holds two same-named `.config`, year or month folders, writes go to the oldest one (`ensureFolder`) and reads cover every copy. With two `ksef-drive` roots, the one whose `.config` holds more files is used; the oldest wins a tie (`ensureArchiveRoot`).
+- Earlier versions searched all of My Drive for a folder named `ksef-drive`. The default is now `KSEFdrive` directly in My Drive root (`src/app/archive.ts:7`, `:10`), so an earlier archive is not found. Pick that folder with Choose folder in Settings.
+- When Drive holds two same-named folders in the archive, or two `KSEFdrive` folders in My Drive root, the app uses the oldest (`ensureFolder`, `src/gdrive/driveApi.ts:156-178`). Folder listings and marker searches cover every copy.
+- The picked archive folder is kept in the browser's `localStorage` (`src/app/session.svelte.ts:21`), not per Google account. Sign-out clears it.
 - Two tabs or devices saving the invoice DB at the same time: each save rewrites whole year files from its own copy without re-reading Drive, so the later save overwrites the other's changes (accepted, ignored, category) for that year.
 - An invoice filed on the Invoices page while its category is being removed can be trashed with the folder while its entry stays accepted. Filing and category removal share no lock.
 - Sign-out and tab close do not cover a filing whose XML is still copying to Drive. Its DB write is queued only after the copy, so a reload in between can leave the XML on Drive with the invoice not marked accepted.

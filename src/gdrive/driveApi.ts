@@ -74,16 +74,30 @@ export function listFilesOnly(accessToken: string, parentId: string): Promise<Dr
   return queryFiles(accessToken, [inParent(parentId), isNotFolder, NOT_TRASHED])
 }
 
-export function findFolders(accessToken: string, name: string, parentId?: string): Promise<DriveFile[]> {
-  const clauses = [named(name), isFolder, NOT_TRASHED]
-  if (parentId) clauses.push(inParent(parentId))
-  return queryFiles(accessToken, clauses, 'id,name,createdTime')
+export function findFolders(accessToken: string, name: string, parentId: string): Promise<DriveFile[]> {
+  return queryFiles(accessToken, [named(name), isFolder, NOT_TRASHED, inParent(parentId)], 'id,name,createdTime')
 }
 
-export function findFilesNamed(accessToken: string, name: string, parentId?: string): Promise<DriveFile[]> {
-  const clauses = [named(name), isNotFolder, NOT_TRASHED]
-  if (parentId) clauses.push(inParent(parentId))
-  return queryFiles(accessToken, clauses, 'id,name,parents')
+export function findFilesNamed(accessToken: string, name: string, parentId: string): Promise<DriveFile[]> {
+  return queryFiles(accessToken, [named(name), isNotFolder, NOT_TRASHED, inParent(parentId)], 'id,name,parents')
+}
+
+// ponytail: 40 parents per query keeps q short; Drive's q length limit was not measured.
+const PARENTS_PER_QUERY = 40
+
+export async function findFilesNamedIn(accessToken: string, name: string, parentIds: string[]): Promise<DriveFile[]> {
+  const chunks: string[][] = []
+  for (let i = 0; i < parentIds.length; i += PARENTS_PER_QUERY) chunks.push(parentIds.slice(i, i + PARENTS_PER_QUERY))
+  const found = await Promise.all(
+    chunks.map((chunk) =>
+      queryFiles(
+        accessToken,
+        [`(${chunk.map(inParent).join(' or ')})`, named(name), isNotFolder, NOT_TRASHED],
+        'id,name,parents'
+      )
+    )
+  )
+  return found.flat()
 }
 
 // Drive allows same-named siblings. Folders are excluded: trashing one would take its contents.
@@ -96,15 +110,11 @@ export async function findFile(accessToken: string, folderId: string, filename: 
   return files[0] ?? null
 }
 
-async function createFolder(accessToken: string, name: string, parentId?: string): Promise<DriveFile> {
+async function createFolder(accessToken: string, name: string, parentId: string): Promise<DriveFile> {
   const response = await driveFetch(accessToken, `${DRIVE_API}/files`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      name,
-      mimeType: FOLDER_MIME,
-      ...(parentId ? { parents: [parentId] } : {}),
-    }),
+    body: JSON.stringify({ name, mimeType: FOLDER_MIME, parents: [parentId] }),
   })
   const data = await response.json()
   return { id: data.id, name: data.name }
@@ -143,8 +153,8 @@ function withCrossTabLock<T>(key: string, work: () => Promise<T>): Promise<T> {
 // Prevented: two tabs of one browser creating the same folder at the same time (lookup and create run under one Web Lock).
 // Not prevented: two devices at the same moment, a browser without Web Locks, or a Drive listing that lags a create (inferred, not checked live).
 // Such duplicates stay until someone removes them.
-export async function ensureFolder(accessToken: string, name: string, parentId?: string): Promise<DriveFile> {
-  const key = `${parentId ?? 'root'}:${name}`
+export async function ensureFolder(accessToken: string, name: string, parentId: string): Promise<DriveFile> {
+  const key = `${parentId}:${name}`
   const inFlight = ensureFolderLocks.get(key)
   if (inFlight) return inFlight
 
@@ -225,23 +235,6 @@ export async function uploadFile(accessToken: string, folderId: string, file: Fi
     body,
   }, DRIVE_UPLOAD_TIMEOUT_MS)
   return response.json()
-}
-
-export async function folderPath(accessToken: string, folderId: string): Promise<string> {
-  const names: string[] = []
-  const visited = new Set<string>()
-  let id: string | undefined = folderId
-  while (id && !visited.has(id)) {
-    visited.add(id)
-    const response = await driveFetch(accessToken, `${DRIVE_API}/files/${id}?fields=name,parents`)
-    const data: { name: string; parents?: string[] } = await response.json()
-    names.unshift(data.name)
-    id = data.parents?.[0]
-    // Without metadata access a missing parent means the rest of the path is
-    // hidden from us; only My Drive itself is really the top.
-    if (!id && data.name !== 'My Drive') names.unshift('…')
-  }
-  return names.join(' / ')
 }
 
 export async function deleteFileByName(accessToken: string, folderId: string, filename: string): Promise<void> {
