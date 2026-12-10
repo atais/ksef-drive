@@ -9,11 +9,29 @@
 
 <footer class="w-full border-t border-gray-200 bg-white">
   <div class="flex h-16">
-    <div class="hidden md:flex items-center px-4 sm:px-6 w-64 flex-shrink-0 border-r border-gray-200 text-sm text-gray-500">
-      &copy; {new Date().getFullYear()} KSEF drive v.{__APP_VERSION__}
+    <div class="hidden md:flex flex-wrap items-center gap-x-2 px-4 sm:px-6 w-64 flex-shrink-0 border-r border-gray-200 text-sm text-gray-500">
+      <span>&copy; {new Date().getFullYear()} KSEF drive v.{__APP_VERSION__}</span>
+      <a
+        href={import.meta.env.BASE_URL + 'privacy.html'}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="hover:text-gray-900 transition-colors"
+      >
+        {i18n.t('footer.privacy')}
+      </a>
     </div>
     <div class="flex items-center justify-between flex-1 px-4 sm:px-6 text-sm text-gray-500">
-      <p class="md:hidden">&copy; {new Date().getFullYear()} KSEF drive v.{__APP_VERSION__}</p>
+      <p class="md:hidden">
+        &copy; {new Date().getFullYear()} KSEF drive v.{__APP_VERSION__}
+        <a
+          href={import.meta.env.BASE_URL + 'privacy.html'}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="ml-2 hover:text-gray-900 transition-colors"
+        >
+          {i18n.t('footer.privacy')}
+        </a>
+      </p>
       <div class="flex items-center gap-3 ml-auto">
         <div class="inline-flex rounded-lg border border-gray-300 overflow-hidden">
           {#each LANGS as lang (lang.value)}
