@@ -59,12 +59,11 @@ describe('listFilesOnly', () => {
 })
 
 describe('findFolders', () => {
-  it('finds folders by exact name, under a parent or anywhere in the drive', async () => {
+  it('finds folders by exact name under the given parent only', async () => {
     const ksef = drive.seed('ksef')
     const inside = drive.seed('ksef/archive')
     drive.seed('other/archive')
     expect((await api.findFolders(TOKEN, 'archive', ksef)).map(f => f.id)).toEqual([inside])
-    expect(await api.findFolders(TOKEN, 'archive')).toHaveLength(2)
   })
 
   it('ignores a file with the same name', async () => {
@@ -78,21 +77,48 @@ describe('findFolders', () => {
     const parent = drive.seed('ksef')
     const folder = drive.seed(`ksef/${name}`)
     expect((await api.findFolders(TOKEN, name, parent)).map(f => f.id)).toEqual([folder])
-    expect((await api.findFolders(TOKEN, name)).map(f => f.id)).toEqual([folder])
   })
 })
 
 describe('findFilesNamed', () => {
-  it('returns id, name and parents for same-named files, anywhere or in one folder', async () => {
+  it('returns id, name and parents of same-named files in the given folder only', async () => {
     const a = drive.seed('a')
     const b = drive.seed('b')
     const fromA = drive.seed('a/x.json', '1')
     drive.seed('b/x.json', '2')
-    const everywhere = await api.findFilesNamed(TOKEN, 'x.json')
-    expect(everywhere).toHaveLength(2)
-    expect(everywhere.find(f => f.id === fromA)?.parents).toEqual([a])
-    expect(Object.keys(everywhere[0]).sort()).toEqual(['id', 'name', 'parents'])
+    const inA = await api.findFilesNamed(TOKEN, 'x.json', a)
+    expect(inA.map(f => f.id)).toEqual([fromA])
+    expect(inA[0].parents).toEqual([a])
+    expect(Object.keys(inA[0]).sort()).toEqual(['id', 'name', 'parents'])
+    expect(await api.findFilesNamed(TOKEN, 'x.json', drive.seed('c'))).toEqual([])
     expect(await api.findFilesNamed(TOKEN, 'x.json', b)).toHaveLength(1)
+  })
+})
+
+describe('findFilesNamedIn', () => {
+  it('returns no file and sends no request without parents', async () => {
+    expect(await api.findFilesNamedIn(TOKEN, 'komplet', [])).toEqual([])
+    expect(drive.requests).toEqual([])
+  })
+
+  it('finds the same-named file under any listed parent and not under an unlisted one', async () => {
+    const months = drive.seed('ksef/2026/03.2026')
+    const inside = drive.seed('ksef/2026/03.2026/komplet', '')
+    drive.seed('other/03.2026/komplet', '')
+    const found = await api.findFilesNamedIn(TOKEN, 'komplet', [months])
+    expect(found.map(f => f.id)).toEqual([inside])
+    expect(found[0].parents).toEqual([months])
+  })
+
+  it('splits the parents into queries of at most 40, each scoped to its own parents', async () => {
+    const parents = Array.from({ length: 85 }, (_, i) => drive.seed(`m${i}`))
+    drive.seed('m0/komplet', '')
+    drive.seed('m84/komplet', '')
+    const found = await api.findFilesNamedIn(TOKEN, 'komplet', parents)
+    expect(found.map(f => f.parents?.[0]).sort()).toEqual([parents[0], parents[84]].sort())
+    expect(drive.requests).toHaveLength(3)
+    const counts = drive.requests.map(label => (qOf(label)!.match(/ in parents/g) ?? []).length)
+    expect(counts).toEqual([40, 40, 5])
   })
 })
 
@@ -123,31 +149,34 @@ describe('findFile', () => {
 })
 
 describe('ensureFolder', () => {
-  it('creates the folder under the given parent, or under My Drive without one', async () => {
-    const ksef = await api.ensureFolder(TOKEN, 'ksef-drive')
-    await api.ensureFolder(TOKEN, 'years', ksef.id)
+  it('creates the folder under the given parent', async () => {
+    const ksef = drive.seed('ksef-drive')
+    await api.ensureFolder(TOKEN, 'years', ksef)
     expect(drive.paths()).toEqual(['ksef-drive/', 'ksef-drive/years/'])
   })
 
   it('is idempotent: a second call returns the same folder and creates nothing', async () => {
-    const first = await api.ensureFolder(TOKEN, 'ksef-drive')
-    const second = await api.ensureFolder(TOKEN, 'ksef-drive')
+    const ksef = drive.seed('ksef-drive')
+    const first = await api.ensureFolder(TOKEN, 'years', ksef)
+    const second = await api.ensureFolder(TOKEN, 'years', ksef)
     expect(second.id).toBe(first.id)
-    expect(drive.paths()).toEqual(['ksef-drive/'])
+    expect(drive.paths()).toEqual(['ksef-drive/', 'ksef-drive/years/'])
   })
 
   it('concurrent calls for one name share the lookup and create one folder', async () => {
-    const results = await Promise.all([1, 2, 3].map(() => api.ensureFolder(TOKEN, 'ksef-drive')))
+    const ksef = drive.seed('ksef-drive')
+    const results = await Promise.all([1, 2, 3].map(() => api.ensureFolder(TOKEN, 'years', ksef)))
     expect(new Set(results.map(f => f.id)).size).toBe(1)
-    expect(drive.paths()).toEqual(['ksef-drive/'])
+    expect(drive.paths()).toEqual(['ksef-drive/', 'ksef-drive/years/'])
   })
 
   it('finds again a name that needs escaping instead of creating a duplicate', async () => {
     const name = `it's \\ "x" and y`
-    const first = await api.ensureFolder(TOKEN, name)
-    const second = await api.ensureFolder(TOKEN, name)
+    const ksef = drive.seed('ksef-drive')
+    const first = await api.ensureFolder(TOKEN, name, ksef)
+    const second = await api.ensureFolder(TOKEN, name, ksef)
     expect(second.id).toBe(first.id)
-    expect(drive.paths()).toEqual([`${name}/`])
+    expect(drive.paths()).toEqual(['ksef-drive/', `ksef-drive/${name}/`])
   })
 })
 
@@ -248,17 +277,6 @@ describe('ensureFolder under a parent: one copy across tabs; copies are never me
     const kept = await api.ensureFolder(TOKEN, '_Koszty', parent)
 
     expect(kept.id).toBe([first, second].sort((a, b) => a.localeCompare(b))[0])
-    expect(patches()).toEqual([])
-  })
-
-  it('at My Drive root the oldest copy is returned, and nothing is moved or trashed', async () => {
-    const first = drive.seed('Shared')
-    await newCopy('root', 'Shared')
-
-    const kept = await api.ensureFolder(TOKEN, 'Shared')
-
-    expect(kept.id).toBe(first)
-    expect(drive.entriesAt('Shared')).toHaveLength(2)
     expect(patches()).toEqual([])
   })
 
@@ -387,45 +405,6 @@ describe('uploadFile', () => {
     const ksef = drive.seed('ksef')
     await api.uploadFile(TOKEN, ksef, new File(['a'], 'raw'))
     expect(drive.entriesAt('ksef/raw')[0].mimeType).toBe('application/octet-stream')
-  })
-})
-
-describe('folderPath', () => {
-  it('joins the names from My Drive down to the folder', async () => {
-    const id = drive.seed('ksef-drive/2024/03')
-    expect(await api.folderPath(TOKEN, id)).toBe('My Drive / ksef-drive / 2024 / 03')
-  })
-
-  it('throws when an ancestor cannot be read (404), instead of showing a partial path', async () => {
-    const ksef = drive.seed('ksef-drive')
-    const child = drive.seed('ksef-drive/2024')
-    drive.hideMetadata(ksef)
-    await expect(api.folderPath(TOKEN, child)).rejects.toThrow('Drive API error: 404')
-  })
-
-  it('starts with … when an ancestor has no parents in its metadata, e.g. a shared folder (folderPath)', async () => {
-    const shared = drive.seed('shared-with-me')
-    const child = drive.seed('shared-with-me/2024')
-    drive.hideParents(shared)
-    expect(await api.folderPath(TOKEN, child)).toBe('… / shared-with-me / 2024')
-  })
-
-  it("throws on an auth error instead of showing '…'", async () => {
-    const id = drive.seed('ksef')
-    await expect(api.folderPath('wrong-token', id)).rejects.toThrow('Drive API error: 401')
-  })
-
-  it('prints a 25-level path in full, with no depth marker', async () => {
-    const names = Array.from({ length: 25 }, (_, i) => `level-${i + 1}`)
-    const deepest = drive.seed(names.join('/'))
-    expect(await api.folderPath(TOKEN, deepest)).toBe(['My Drive', ...names].join(' / '))
-  })
-
-  it('ends a walk that comes back to a folder it has seen, once each, with no marker (cycle guard)', async () => {
-    const a = drive.seed('a')
-    const b = drive.seed('a/b')
-    await api.moveFile(TOKEN, a, 'root', b)
-    expect(await api.folderPath(TOKEN, b)).toBe('a / b')
   })
 })
 

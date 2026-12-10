@@ -11,7 +11,7 @@ export const pl = {
   'landing.feature4.title': 'Utrzymuj kopię na Google Drive',
   'landing.feature4.description': 'Każda faktura trafia do odpowiedniego folderu roku i miesiąca na Twoim Drive.',
   'landing.feature5.title': 'Twoje dane zostają u Ciebie',
-  'landing.feature5.description': 'Aplikacja nie ma dostępu do Twoich danych — wszystko odbywa się w Twojej przeglądarce.',
+  'landing.feature5.description': 'Kod Workera KSeF niczego nie zapisuje. Faktury i ustawienia leżą na Twoim Dysku Google, a aplikacja działa w Twojej przeglądarce.',
   'landing.screenshotPlaceholder': 'Zrzut ekranu do uzupełnienia',
 
   'nav.ksef': 'KSEF',
@@ -36,6 +36,7 @@ export const pl = {
   'app.ksefConnectFailed': 'Nie udało się połączyć z KSEF',
 
   'footer.github': 'GitHub',
+  'footer.privacy': 'Polityka prywatności',
 
   'confirm.cancel': 'Anuluj',
   'confirm.confirm': 'Potwierdź',
@@ -96,7 +97,7 @@ export const pl = {
   'settings.archiveHint': 'Wybierz folder na Drive, który będzie korzeniem archiwum (zawiera .config i foldery lat). Istniejące pliki nie są przenoszone.',
   'settings.archiveChoose': 'Wybierz folder',
   'settings.archiveUseDefault': 'Użyj domyślnego',
-  'settings.archiveDefault': 'Domyślny (ksef-drive)',
+  'settings.archiveDefault': 'Domyślny (KSEFdrive)',
   'settings.archiveFailedLoad': 'Nie udało się otworzyć wyboru folderu',
   'settings.completionTitle': 'Znacznik kompletu miesiąca',
   'settings.completionHint': 'Plik o tej nazwie w folderze miesiąca informuje księgową, że miesiąc jest gotowy. Miesiące z tym plikiem mają zielony znaczek w panelu bocznym, także te dodane ręcznie w Drive.',

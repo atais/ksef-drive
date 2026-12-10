@@ -1,4 +1,4 @@
-import { findFilesNamed } from '../gdrive/driveApi'
+import { findFilesNamed, findFilesNamedIn } from '../gdrive/driveApi'
 import { listYearMonthTree, type YearFolder } from './archive'
 import { archiveSettings } from './archiveSettings.svelte'
 import { session } from './session.svelte'
@@ -41,22 +41,30 @@ export class FolderTree {
     this.expanded = next
   }
 
+  private async loadCompleteMonths(accessToken: string, monthIds: string[], isCancelled: () => boolean) {
+    try {
+      const markers = await findFilesNamedIn(accessToken, archiveSettings.completionName, monthIds)
+      if (!isCancelled()) this.completeIds = new Set(markers.flatMap((file) => file.parents ?? []))
+    } catch (error) {
+      console.error('Failed to load komplet markers:', error)
+    }
+  }
+
   load(): () => void {
     const { accessToken, rootFolderId } = session
-    if (!accessToken || !rootFolderId) return () => {}
+    if (!accessToken || !rootFolderId) {
+      this.loading = false
+      return () => {}
+    }
 
     let cancelled = false
-    findFilesNamed(accessToken, archiveSettings.completionName)
-      .then((files) => {
-        if (!cancelled) this.completeIds = new Set(files.flatMap((file) => file.parents ?? []))
-      })
-      .catch((error) => console.error('Failed to load komplet markers:', error))
-
     listYearMonthTree(accessToken, rootFolderId)
       .then((tree) => {
         if (cancelled) return
         this.years = tree
         if (this.expanded.size === 0 && tree.length > 0) this.expanded = new Set([tree[0].id])
+        const monthIds = tree.flatMap((year) => year.months.map((month) => month.id))
+        void this.loadCompleteMonths(accessToken, monthIds, () => cancelled)
       })
       .catch((error) => console.error('Failed to load folder tree:', error))
       .finally(() => {

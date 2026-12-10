@@ -4,10 +4,10 @@ import {
   requestGoogleAccessToken,
   type GoogleUser,
 } from '../gdrive/googleAuth'
-import { deleteFileByName, folderPath, readJsonFile, writeJsonFile, type DriveFile } from '../gdrive/driveApi'
+import { deleteFileByName, readJsonFile, writeJsonFile, type DriveFile } from '../gdrive/driveApi'
 import { pickFolder } from '../gdrive/folderPicker'
 import { authenticateWithKsef, KsefAuthError, type KsefCredentials } from '../ksef/ksefAuth'
-import { ensureArchiveRoot, ensureConfigFolder, ensureYearFolders } from './archive'
+import { ensureConfigFolder, ensureDefaultArchive, ensureYearFolders } from './archive'
 import { archiveSettings } from './archiveSettings.svelte'
 import { categoriesStore } from './categoriesStore.svelte'
 import { errorMessage } from './errors'
@@ -32,7 +32,6 @@ export interface DriveContext {
 interface StoredSession {
   accessToken: string
   user: GoogleUser
-  configFolderId: string
 }
 
 // Only the auth operation's verdict that the certificate is bad (status 460) drops them.
@@ -53,8 +52,6 @@ export class Session {
 
   // Kept in localStorage rather than the archive itself, since it has to be known before the archive can be opened.
   archiveFolder = $state<DriveFile | null>(JSON.parse(localStorage.getItem(ARCHIVE_FOLDER_KEY) ?? 'null'))
-
-  archivePath = $state('')
 
   archiveError = $state<string | null>(null)
 
@@ -94,26 +91,16 @@ export class Session {
     const stored: StoredSession = {
       accessToken: this.accessToken,
       user: this.user,
-      configFolderId: this.configFolderId,
     }
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
   }
 
   // Categories must load before the month-folder backfill (it creates them in each month).
+  // A picked folder that cannot be opened is reported, not replaced: only the user changes the archive.
   private async openArchive(token: string): Promise<string> {
-    let root = this.archiveFolder ?? (await ensureArchiveRoot(token))
-    try {
-      this.configFolderId = await ensureConfigFolder(token, root.id)
-    } catch (error) {
-      if (!this.archiveFolder) throw error
-      console.error('Picked archive folder unusable, using default:', error)
-      localStorage.removeItem(ARCHIVE_FOLDER_KEY)
-      this.archiveFolder = null
-      root = await ensureArchiveRoot(token)
-      this.configFolderId = await ensureConfigFolder(token, root.id)
-    }
+    const root = this.archiveFolder ?? (await ensureDefaultArchive(token))
+    this.configFolderId = await ensureConfigFolder(token, root.id)
     this.rootFolderId = root.id
-    this.runInBackground(async () => (this.archivePath = await folderPath(token, root.id)))
     await categoriesStore.load(token, this.configFolderId)
     await archiveSettings.load(token, this.configFolderId)
     this.runInBackground(() => ensureYearFolders(token, root.id, categoriesStore.names))
@@ -121,7 +108,8 @@ export class Session {
   }
 
   async chooseArchiveFolder() {
-    const folder = await pickFolder(this.requireDrive().accessToken)
+    if (!this.accessToken) throw new Error(i18n.t('session.notConnectedDrive'))
+    const folder = await pickFolder(this.accessToken)
     if (folder) this.setArchiveFolder(folder)
   }
 
@@ -151,7 +139,6 @@ export class Session {
 
       this.accessToken = stored.accessToken
       this.user = stored.user
-      this.configFolderId = stored.configFolderId
 
       await this.openArchive(stored.accessToken)
       this.ksefCredentials = await this.loadKsefCredentials(stored.accessToken, this.configFolderId!)
@@ -199,7 +186,6 @@ export class Session {
     this.accessToken = null
     this.configFolderId = null
     this.rootFolderId = null
-    this.archivePath = ''
     this.archiveError = null
     this.ksefCredentials = null
     this.ksefSessionToken = null

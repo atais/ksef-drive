@@ -7,7 +7,7 @@ import type { InvoiceDbEntry } from '../../src/app/invoicesDb'
 vi.mock('../../src/ksef/xadesSigning', () => ({ signXmlWithCertificate: async (xml: string) => xml }))
 
 const TOKEN = 'test-token'
-const YEAR_2026 = 'ksef-drive/.config/invoices_db_2026.json'
+const YEAR_2026 = 'KSEFdrive/.config/invoices_db_2026.json'
 const pause = () => new Promise((resolve) => setTimeout(resolve, 10))
 
 let session: typeof import('../../src/app/session.svelte').session
@@ -26,8 +26,8 @@ beforeEach(async () => {
   reloads = 0
   vi.stubGlobal('location', { reload: () => reloads++ })
   session.accessToken = TOKEN
-  session.rootFolderId = drive.seed('ksef-drive')
-  session.configFolderId = drive.seed('ksef-drive/.config')
+  session.rootFolderId = drive.seed('KSEFdrive')
+  session.configFolderId = drive.seed('KSEFdrive/.config')
 })
 
 afterEach(() => {
@@ -142,9 +142,49 @@ describe('logout', () => {
   })
 })
 
+describe('archive when the account opens', () => {
+  beforeEach(() => {
+    drive = createFakeDrive(TOKEN)
+    session.rootFolderId = null
+    session.configFolderId = null
+    sessionStorage.setItem('gdrive_session', JSON.stringify({ accessToken: TOKEN, user: GOOGLE_USER }))
+    stubNetwork()
+  })
+
+  it('with no pick, opens KSEFdrive in My Drive root, creating it when absent', async () => {
+    await session.restore()
+
+    expect(drive.paths()).toContain('KSEFdrive/.config/')
+    expect(session.rootFolderId).toBe(drive.seed('KSEFdrive'))
+    expect(session.archiveFolder).toBeNull()
+  })
+
+  it('with a pick, opens the picked folder and looks up no KSEFdrive', async () => {
+    const picked = drive.seed('Picked')
+    session.archiveFolder = { id: picked, name: 'Picked' }
+
+    await session.restore()
+
+    expect(session.rootFolderId).toBe(picked)
+    expect(drive.paths().some((path) => path.startsWith('KSEFdrive'))).toBe(false)
+    expect(drive.requests.some((label) => label.includes('KSEFdrive'))).toBe(false)
+  })
+
+  it('a pick that cannot be opened is reported and not replaced by KSEFdrive', async () => {
+    session.archiveFolder = { id: 'gone', name: 'Gone' }
+
+    await session.restore()
+
+    expect(session.archiveError).not.toBeNull()
+    expect(session.rootFolderId).toBeNull()
+    expect(session.archiveFolder).toEqual({ id: 'gone', name: 'Gone' })
+    expect(drive.paths()).toEqual([])
+  })
+})
+
 const CREDENTIALS = { method: 'certificate' as const, nip: '1234567890', certPem: 'CERT-PEM-MARK', keyPem: 'KEY-PEM-MARK', keyPassword: 'PW-MARK' }
 const NEWER_CREDENTIALS = { ...CREDENTIALS, keyPem: 'KEY-PEM-NEWER' }
-const CREDENTIALS_FILE = 'ksef-drive/.config/ksef_credentials.json'
+const CREDENTIALS_FILE = 'KSEFdrive/.config/ksef_credentials.json'
 const KSEF_TOKEN = { token: 'op-token', validUntil: '2030-01-01T00:00:00Z' }
 const GOOGLE_USER = { email: 'a@example.test', name: 'A' }
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
@@ -372,7 +412,7 @@ describe('stored session', () => {
 
     expect(localWrites).not.toContain('gdrive_session')
     const stored = sessionStorage.getItem('gdrive_session') ?? ''
-    expect(JSON.parse(stored)).toEqual({ accessToken: TOKEN, user: GOOGLE_USER, configFolderId: session.configFolderId })
+    expect(JSON.parse(stored)).toEqual({ accessToken: TOKEN, user: GOOGLE_USER })
     expect(stored).not.toMatch(/PEM-MARK|PW-MARK/)
   })
 

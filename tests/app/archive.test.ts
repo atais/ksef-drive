@@ -5,9 +5,9 @@ import { failNext, settle } from '../support/helpers'
 import {
   countCategoryFiles,
   createCategoryFolders,
-  ensureArchiveRoot,
   ensureCategoryFolder,
   ensureConfigFolder,
+  ensureDefaultArchive,
   ensureYearFolders,
   listMonthCategories,
   listYearMonthTree,
@@ -42,35 +42,43 @@ function yearPaths(year: string, categories: string[]): string[] {
   return out
 }
 
-describe('ensureArchiveRoot', () => {
-  it('creates ksef-drive in My Drive when there is none', async () => {
-    const root = await ensureArchiveRoot(TOKEN)
-    expect(drive.paths()).toEqual(['ksef-drive/'])
-    expect(root.id).toBe(drive.seed('ksef-drive'))
+describe('ensureDefaultArchive', () => {
+  const rootLookups = () =>
+    drive.requests
+      .map((label) => new URLSearchParams(label.slice(label.indexOf('?') + 1)).get('q'))
+      .filter((q): q is string => q !== null)
+
+  it('creates KSEFdrive directly in My Drive root when there is none', async () => {
+    const folder = await ensureDefaultArchive(TOKEN)
+    expect(drive.paths()).toEqual(['KSEFdrive/'])
+    expect(folder.id).toBe(drive.seed('KSEFdrive'))
   })
 
-  it('returns the one existing ksef-drive without creating another', async () => {
-    const existing = drive.seed('ksef-drive')
-    const root = await ensureArchiveRoot(TOKEN)
-    expect(root.id).toBe(existing)
-    expect(drive.paths()).toEqual(['ksef-drive/'])
+  it('returns the KSEFdrive already in root, creating no other', async () => {
+    const existing = drive.seed('KSEFdrive')
+    expect((await ensureDefaultArchive(TOKEN)).id).toBe(existing)
+    expect(drive.paths()).toEqual(['KSEFdrive/'])
   })
 
-  it('with two ksef-drive folders that hold equally many files, picks the oldest', async () => {
-    const newer = drive.seed('ksef-drive')
+  it('reuses the oldest of several KSEFdrive folders in root', async () => {
+    const newer = drive.seed('KSEFdrive')
     drive.setCreatedTime(newer, '2026-02-01T00:00:00Z')
-    const older = drive.seed('Shared/ksef-drive')
+    const older = await createFolder('root', 'KSEFdrive')
     drive.setCreatedTime(older, '2026-01-01T00:00:00Z')
-    const root = await ensureArchiveRoot(TOKEN)
-    expect(root.id).toBe(older)
+    expect((await ensureDefaultArchive(TOKEN)).id).toBe(older)
   })
 
-  it('with two ksef-drive folders, picks the one whose .config holds more files', async () => {
-    drive.seed('Shared/ksef-drive/.config/invoices_db_2026.json', '{}')
-    drive.seed('ksef-drive/.config/categories.json', '[]')
-    drive.seed('ksef-drive/.config/invoices_db_2026.json', '{}')
-    const root = await ensureArchiveRoot(TOKEN)
-    expect(root.id).toBe(drive.seed('ksef-drive'))
+  it('looks up only KSEFdrive among direct children of root, never another name and never a folder below root', async () => {
+    drive.seed('ksef-drive')
+    drive.seed('Shared/KSEFdrive')
+
+    const folder = await ensureDefaultArchive(TOKEN)
+
+    expect(rootLookups()).toEqual([
+      "name='KSEFdrive' and mimeType='application/vnd.google-apps.folder' and trashed=false and 'root' in parents",
+    ])
+    expect(drive.paths()).toContain('KSEFdrive/')
+    expect(folder.id).not.toBe(drive.seed('Shared/KSEFdrive'))
   })
 })
 
