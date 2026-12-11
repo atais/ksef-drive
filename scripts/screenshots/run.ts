@@ -91,12 +91,12 @@ async function openMonth(page: Page, month: string): Promise<void> {
   await settle(page)
 }
 
-function listedFiles(mocks: MockBackend): { name: string; size: number }[] {
+function listedFiles(mocks: MockBackend): { name: string }[] {
   const prefix = `${LISTING_PATH.join('/')}/`
   return mocks.drive
     .paths()
     .filter((entry) => entry.startsWith(prefix) && !entry.endsWith('/') && !entry.slice(prefix.length).includes('/'))
-    .map((entry) => ({ name: entry.slice(prefix.length), size: mocks.drive.bytesAt(entry).length }))
+    .map((entry) => ({ name: entry.slice(prefix.length) }))
 }
 
 async function listingPage(context: BrowserContext, mocks: MockBackend, lang: Lang): Promise<Page> {
