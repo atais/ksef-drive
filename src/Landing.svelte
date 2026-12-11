@@ -3,37 +3,42 @@
   import { session } from './app/session.svelte'
   import { i18n } from './app/i18n.svelte'
   import Footer from './Footer.svelte'
+  import LandingProblem from './LandingProblem.svelte'
 
   const FEATURES = $derived([
     {
       icon: ArrowPath,
       title: i18n.t('landing.feature1.title'),
       description: i18n.t('landing.feature1.description'),
+      screenshot: 'sync',
       bg: 'blue',
     },
     {
       icon: Eye,
       title: i18n.t('landing.feature2.title'),
       description: i18n.t('landing.feature2.description'),
-      screenshot: 'shot1.png',
+      screenshot: 'period',
       bg: 'yellow',
     },
     {
       icon: AdjustmentsHorizontal,
       title: i18n.t('landing.feature3.title'),
       description: i18n.t('landing.feature3.description'),
+      screenshot: 'settings',
       bg: 'green',
     },
     {
       icon: CloudArrowUp,
       title: i18n.t('landing.feature4.title'),
       description: i18n.t('landing.feature4.description'),
+      screenshot: 'drive',
       bg: 'blue',
     },
     {
       icon: ShieldCheck,
       title: i18n.t('landing.feature5.title'),
       description: i18n.t('landing.feature5.description'),
+      screenshot: 'preview',
       bg: 'yellow',
     },
   ])
@@ -80,6 +85,12 @@
 
   </section>
 
+  <LandingProblem />
+
+  <section class="bg-white px-4 sm:px-6 pt-4 pb-4 sm:pt-6 text-center">
+    <h2 class="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">{i18n.t('landing.howItWorks')}</h2>
+  </section>
+
   {#each FEATURES as feature, i (feature.title)}
     {@const dark = feature.bg === 'yellow'}
     <section class="{SECTION_BG[feature.bg]} py-16 sm:py-20 min-h-[32rem] flex items-stretch">
@@ -94,17 +105,15 @@
           <p class="text-lg {dark ? 'text-gray-800' : 'text-white/90'}">{feature.description}</p>
         </div>
         <div class="lg:col-span-2 flex items-center justify-center">
-          {#if feature.screenshot}
-            <img
-              src="{import.meta.env.BASE_URL}{feature.screenshot}"
-              alt={feature.title}
-              class="w-full h-auto rounded-xl shadow-xl shadow-gray-900/10"
-            />
-          {:else}
-            <div class="w-full min-h-[16rem] rounded-xl shadow-xl shadow-gray-900/10 flex items-center justify-center bg-white">
-              <p class="text-gray-400 text-sm py-20">{i18n.t('landing.screenshotPlaceholder')}</p>
-            </div>
-          {/if}
+          <img
+            src="{import.meta.env.BASE_URL}screens/{feature.screenshot}-{i18n.lang}.png"
+            alt={feature.title}
+            width="1440"
+            height="900"
+            loading="lazy"
+            decoding="async"
+            class="w-full h-auto rounded-xl shadow-xl shadow-gray-900/10"
+          />
         </div>
       </div>
     </section>

@@ -60,7 +60,7 @@ npm run lint        # Run ESLint
 | `npm run check` | `svelte-check` over `src/` (`tsconfig.app.json`): `.svelte` and `.ts` files | no |
 | `npm run lint` | ESLint | no |
 
-Tests live in `tests/`, mirroring `src/` (`tests/app`, `tests/ksef`, `tests/gdrive`). Shared test code (fake Drive, helpers, live setup) is in `tests/support/`. Nothing under `src/` imports `tests/`. `npm run build` type-checks tests through `tsconfig.test.json`. `tests/support/setupEvents.ts` gives every offline test global `addEventListener`, `removeEventListener` and `dispatchEvent` on one `EventTarget`: the invoice DB store listens for `beforeunload` through them. It defines no `window` or `self`.
+Tests live in `tests/`, mirroring `src/` (`tests/app`, `tests/ksef`, `tests/gdrive`) and `scripts/` (`tests/scripts`). Shared test code (fake Drive, helpers, live setup) is in `tests/support/`. Nothing under `src/` imports `tests/`. The screenshot script (`scripts/screenshots/`) imports `tests/support/fakeDrive.ts` and `tests/support/ksefSeal.ts`. `tests/support/ksefSeal.ts` uses a default `node-forge` import so plain Node can load it. `npm run build` type-checks tests and scripts through `tsconfig.test.json`. `tests/support/setupEvents.ts` gives every offline test global `addEventListener`, `removeEventListener` and `dispatchEvent` on one `EventTarget`: the invoice DB store listens for `beforeunload` through them. It defines no `window` or `self`.
 
 **Offline suite (`npm test`)**
 - Pure logic (NIP, dates, categories, invoice filing and naming); the KSeF client (auth and polling, invoice query paging, errors) with `fetch` stubbed; Drive-touching app code and the `.svelte.ts` stores against the fake Drive. No offline test calls the network.
@@ -93,6 +93,33 @@ Tests live in `tests/`, mirroring `src/` (`tests/app`, `tests/ksef`, `tests/gdri
 - `Lint` (`lint.yml`, every PR and push to `master`): `npm run lint`, then `npm run check`.
 - `Test` (`test.yml`, every PR and push to `master`): job `unit` runs `npm test`; job `ksef-te` runs `npm run test:ksef` with a 10-minute limit. It is a separate job, so its failure does not hide the `unit` result.
 - Required checks on `master`: `lint`, `unit` and `ksef-te`. `ksef-te` can fail in the TE maintenance window, 16:00-18:00 (`srodowiska.md`); re-run it after the window.
+
+## Landing screenshots
+
+`npm run screenshots` writes the five feature screenshots on the landing page to `public/screens/`: `sync`, `period`, `settings`, `drive` and `preview`, each as `<name>-<lang>.png` for `en` and `pl`. That is 10 files at 2880×1800 px (1440×900 viewport at 2×). A run takes about 15 seconds. The ten files total about 3 MB.
+
+The `drive` shot is not a page of the app. It is a Google Drive listing of the month's `_Sprzedaż` folder, rendered by `renderDriveListing` in `scripts/screenshots/driveListing.ts` from the sanitized template in `scripts/screenshots/drive/` (`listing.html`, `panel.html` for the details panel, `row-pdf.html` and `row-xml.html`). The template keeps the saved page's markup, CSS and icons; only names, emails, photos, dates and numbers are replaced by placeholders, and every UI string comes from `LABELS` in `driveListing.ts` (PL and EN). The rows come from the files the app filed into the fake Drive during the run, read from `KSEFdrive/2026/11.2026/_Sprzedaż`; the run fails when that folder holds fewer than 4 files (`LISTING_MIN_FILES` in `run.ts`). The template page is opened with all network blocked.
+
+The template is a sanitized copy of a saved Drive page; the source page is not in git. Before a template change, check that no real name, email address or NIP from that page appears in the template or the output. `tests/scripts/driveListing.test.ts` fails on scripts, links, comments, URLs, Google hosts, email addresses other than `@example.com` (also `&#64;` or `%40` forms), 12+ digit numbers, data: URIs that are not png, gif or svg images or are over 6 KB, text outside `<style>` that is not a `{{placeholder}}`, and `id`, `name`, `alt`, `title`, `aria-label` or `data-*id` values that are neither a placeholder nor one of Google's fixed page ids (`ALLOWED_ATTR_VALUES`).
+
+Prerequisites:
+- `npm ci`.
+- Google Chrome installed. If it lives elsewhere, set `CHROME_PATH` to its binary.
+- No network. Google Drive and KSeF calls are answered by the mocks in `scripts/screenshots/mockBackend.ts`.
+
+The script starts Vite on a free port and closes Vite and the browser when it finishes. It sets the working directory to the repo root first: Tailwind v4 reads class sources from the working directory, so a Vite started elsewhere renders unstyled. Any new script that starts Vite does the same.
+
+All data is mocked:
+- Owner, companies, NIPs, invoices and the XML for each invoice live in `scripts/screenshots/mockData.ts`. The owner is `Jan Testowy` with an `@example.com` address (`OWNER`, lines 13-18). Every NIP has a valid checksum; `npm test -- mockData` checks it.
+- The fake Drive is `tests/support/fakeDrive.ts`. KSeF credentials are sealed with `tests/support/ksefSeal.ts`.
+- The browser clock is fixed (`FIXED_NOW` in `scripts/screenshots/run.ts`), so the mock invoices fall in the default three-month range.
+
+PNG bytes differ between runs, so compare images by eye, not by hash.
+
+To add a shot:
+1. Add an entry to `SHOTS` in `scripts/screenshots/run.ts`. Its `drive` function clicks through the app to the state and waits for visible elements. Set `listing: true` only for a Drive-style shot like `drive`: the screenshot is then the rendered Drive listing (`listingPage` in `run.ts`), not the app page.
+2. Run `npm run screenshots`.
+3. Set `screenshot` on the matching feature in `FEATURES` in `src/Landing.svelte` to the new name.
 
 ## Deployment to GitHub Pages
 

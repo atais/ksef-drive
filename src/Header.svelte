@@ -9,7 +9,7 @@
 
 <header class="w-full border-b border-gray-200 bg-white sticky top-0 z-50">
   <div class="flex h-16">
-    <div class="flex items-center gap-3 px-4 sm:px-6 w-full md:w-64 flex-shrink-0 border-r border-gray-200">
+    <div class="flex items-center gap-3 px-4 sm:px-6 md:w-64 flex-shrink-0 border-r border-gray-200" class:w-full={!!session.user}>
       <button onclick={() => navigation.toggleSidebar()} class="p-2 md:hidden text-gray-600 hover:bg-gray-100 rounded-lg" aria-label={i18n.t('header.toggleSidebar')}>
         <Icon src={Bars3} class="w-6 h-6" />
       </button>

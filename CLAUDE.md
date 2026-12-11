@@ -17,6 +17,7 @@ Three layers. `gdrive` and `ksef` are peers that must not import each other —
 - `src/app/` — all app logic: session, navigation, filing rules, page stores.
   `.svelte.ts` files hold runes-based state classes, plain `.ts` holds pure logic.
 - `src/*.svelte` — markup and wiring only, no business logic
+- `scripts/screenshots/`: landing screenshots from mocked Drive and KSeF (`npm run screenshots`). May import `tests/support/`; `src/` never imports `scripts/` or `tests/`.
 
 Components read shared state from the `app/` singletons (`session`,
 `navigation`, `categoriesStore`, `invoicesDb`, `filesStore`, `folderTree`)
@@ -39,7 +40,7 @@ npm run preview   # preview production build
 ```
 
 ## Tests
-Tests live in `tests/`, mirroring `src/` (`tests/app`, `tests/ksef`, `tests/gdrive`); `*.live.test.ts` is the live KSeF TE check, run only by `npm run test:ksef`. Shared test code (fake Drive `tests/support/fakeDrive.ts`, helpers, live setup) lives in `tests/support/`; `src/` never imports `tests/`.
+Tests live in `tests/`, mirroring `src/` (`tests/app`, `tests/ksef`, `tests/gdrive`) and `scripts/` (`tests/scripts`); `*.live.test.ts` is the live KSeF TE check, run only by `npm run test:ksef`. Shared test code (fake Drive `tests/support/fakeDrive.ts`, helpers, live setup) lives in `tests/support/`; `src/` never imports `tests/`.
 
 ## Code style
 No comments that describe what code does or how it works. A comment stays only if, without it, a careful editor reading the code could reintroduce a bug or break an external contract: an API or spec quirk, a race or ordering rule, a test-setup trap, a security reason, a known limit. `ponytail:` markers and tool directives are fine. Keep only the sentence that carries the constraint.
