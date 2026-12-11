@@ -96,7 +96,11 @@ Tests live in `tests/`, mirroring `src/` (`tests/app`, `tests/ksef`, `tests/gdri
 
 ## Landing screenshots
 
-`npm run screenshots` writes the five feature screenshots on the landing page to `public/screens/`: `<name>-<lang>.png` for `en` and `pl`, 10 files at 2880×1800 px (1440×900 viewport at 2×). A run takes about 15 seconds. The ten files total about 3.2 MB (`du -ch`, 2026-12-10).
+`npm run screenshots` writes the five feature screenshots on the landing page to `public/screens/`: `sync`, `period`, `settings`, `drive` and `preview`, each as `<name>-<lang>.png` for `en` and `pl`. That is 10 files at 2880×1800 px (1440×900 viewport at 2×). A run takes about 15 seconds. The ten files total about 2.8 MB (`du -ch`, 2026-12-11).
+
+The `drive` shot is not a page of the app. It is a Google Drive listing of the month's `_Sprzedaż` folder, rendered by `renderDriveListing` in `scripts/screenshots/driveListing.ts` from the sanitized template in `scripts/screenshots/drive/` (`listing.html`, `row.html`, two file-type icons). The rows come from the files the app filed into the fake Drive during the run, read from `KSEFdrive/2026/11.2026/_Sprzedaż`; the run fails when that folder holds fewer than 4 files (`LISTING_MIN_FILES` in `run.ts`). The template page is opened with all network blocked.
+
+The template is a sanitized copy of a saved Drive page; the source page is not in git. Before a template change, check that no real name, email address or NIP from that page appears in the template or the output. `tests/scripts/driveListing.test.ts` fails on scripts, links, images, URLs, `@`, `data-` attributes, comments and ID-like tokens (`[A-Za-z0-9_-]{25,}`). It exempts only the names in `ALLOWED_CSS_NAMES` and SVG `d` attributes, never a character pattern: a pattern would let a lowercase-only ID through.
 
 Prerequisites:
 - `npm ci`.
@@ -113,7 +117,7 @@ All data is mocked:
 PNG bytes differ between runs, so compare images by eye, not by hash.
 
 To add a shot:
-1. Add an entry to `SHOTS` in `scripts/screenshots/run.ts`. Its `drive` function clicks through the app to the state and waits for visible elements.
+1. Add an entry to `SHOTS` in `scripts/screenshots/run.ts`. Its `drive` function clicks through the app to the state and waits for visible elements. Set `listing: true` only for a Drive-style shot like `drive`: the screenshot is then the rendered Drive listing (`listingPage` in `run.ts`), not the app page.
 2. Run `npm run screenshots`.
 3. Set `screenshot` on the matching feature in `FEATURES` in `src/Landing.svelte` to the new name.
 

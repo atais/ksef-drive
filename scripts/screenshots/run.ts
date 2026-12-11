@@ -2,9 +2,10 @@ import { mkdir } from 'node:fs/promises'
 import net from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { chromium, type Browser, type Page } from 'playwright-core'
+import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core'
 import { createServer } from 'vite'
-import { installMocks, seedSession } from './mockBackend.ts'
+import { renderDriveListing } from './driveListing.ts'
+import { installMocks, seedSession, type MockBackend } from './mockBackend.ts'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 // Tailwind v4 (@tailwindcss/postcss) scans class sources from process.cwd(); from another folder the app renders unstyled.
@@ -26,13 +27,17 @@ const SEEDED_MONTH = '12.2026'
 const NAV = { invoices: 0, files: 1, settings: 2 } as const
 const ACCEPTED_DATES = ['2026-11-28', '2026-11-20', '2026-11-25', '2026-11-11']
 const MONTH = '11.2026'
-const CUSTOM_CATEGORY = { name: 'Hosting', kind: 'bought' }
+const ARCHIVE = 'KSEFdrive'
+const SOLD_FOLDER = '_Sprzedaż'
+const LISTING_PATH = [ARCHIVE, '2026', MONTH, SOLD_FOLDER]
+const LISTING_MIN_FILES = 4
 
 type Lang = (typeof LANGS)[number]
 
 interface Shot {
   name: string
   drive(page: Page): Promise<void>
+  listing?: boolean
 }
 
 async function settle(page: Page): Promise<void> {
@@ -86,14 +91,23 @@ async function openMonth(page: Page, month: string): Promise<void> {
   await settle(page)
 }
 
-async function addCustomCategory(page: Page): Promise<void> {
-  await openPage(page, 'settings')
-  await page.locator('#categoryName').fill(CUSTOM_CATEGORY.name)
-  await page.locator('#categoryKind').selectOption(CUSTOM_CATEGORY.kind)
-  await page.locator('form', { has: page.locator('#categoryName') }).locator('button[type="submit"]').click()
-  await page.locator('ul li', { hasText: CUSTOM_CATEGORY.name }).waitFor()
-  await settle(page)
-  await openPage(page, 'invoices')
+function listedFiles(mocks: MockBackend): { name: string; size: number }[] {
+  const prefix = `${LISTING_PATH.join('/')}/`
+  return mocks.drive
+    .paths()
+    .filter((entry) => entry.startsWith(prefix) && !entry.endsWith('/') && !entry.slice(prefix.length).includes('/'))
+    .map((entry) => ({ name: entry.slice(prefix.length), size: mocks.drive.bytesAt(entry).length }))
+}
+
+async function listingPage(context: BrowserContext, mocks: MockBackend, lang: Lang): Promise<Page> {
+  const files = listedFiles(mocks)
+  if (files.length < LISTING_MIN_FILES) {
+    throw new Error(`expected at least ${LISTING_MIN_FILES} files in ${LISTING_PATH.join('/')}, found ${files.length}`)
+  }
+  const page = await context.newPage()
+  await page.route('**/*', (route) => route.abort())
+  await page.setContent(renderDriveListing(lang, LISTING_PATH, files))
+  return page
 }
 
 const SHOTS: Shot[] = [
@@ -108,18 +122,17 @@ const SHOTS: Shot[] = [
     },
   },
   {
-    name: 'categorize',
+    name: 'settings',
     drive: async (page) => {
-      await addCustomCategory(page)
-      await syncInvoices(page)
-      await page.locator('tbody tr').first().locator('select').first().selectOption(CUSTOM_CATEGORY.name)
-      await settle(page)
+      await openPage(page, 'settings')
     },
   },
   {
-    name: 'archive',
+    name: 'drive',
+    listing: true,
     drive: async (page) => {
-      await openPage(page, 'settings')
+      await syncInvoices(page)
+      await acceptInvoices(page)
     },
   },
   {
@@ -168,8 +181,9 @@ async function capture(browser: Browser, baseUrl: string, shot: Shot, lang: Lang
     await shot.drive(page)
     mocks.assertNoMisses()
     if (pageErrors.length > 0) throw new Error(`page errors in ${shot.name}-${lang}:\n${pageErrors.join('\n')}`)
+    const target = shot.listing ? await listingPage(context, mocks, lang) : page
     const file = path.join(OUT_DIR, `${shot.name}-${lang}.png`)
-    await page.screenshot({ path: file })
+    await target.screenshot({ path: file })
     return file
   } finally {
     await context.close()
