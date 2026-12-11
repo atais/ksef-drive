@@ -24,14 +24,14 @@
       icon: AdjustmentsHorizontal,
       title: i18n.t('landing.feature3.title'),
       description: i18n.t('landing.feature3.description'),
-      screenshot: 'categorize',
+      screenshot: 'settings',
       bg: 'green',
     },
     {
       icon: CloudArrowUp,
       title: i18n.t('landing.feature4.title'),
       description: i18n.t('landing.feature4.description'),
-      screenshot: 'archive',
+      screenshot: 'drive',
       bg: 'blue',
     },
     {
