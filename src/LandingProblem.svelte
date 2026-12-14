@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, DocumentText, UserCircle, Calculator, LockClosed, Eye, CloudArrowUp, Clock, ExclamationTriangle } from 'svelte-hero-icons'
+  import { Icon, UserCircle, Calculator, LockClosed, Eye, CloudArrowUp, Clock, ExclamationTriangle } from 'svelte-hero-icons'
   import { i18n } from './app/i18n.svelte'
 
   const BENEFITS = $derived([
@@ -45,7 +45,7 @@
       </svg>
 
       <div class="absolute left-1/2 top-[13.333%] -translate-x-1/2 -translate-y-1/2 flex h-14 w-14 items-center justify-center rounded-full bg-white shadow-md ring-2 ring-gray-200">
-        <Icon src={DocumentText} class="h-7 w-7 text-gray-700" />
+        <img src="{import.meta.env.BASE_URL}ksef.jpg" alt="" class="h-9 w-9 rounded-lg" />
         <span class="absolute left-full top-1/2 ml-3 -translate-y-1/2 whitespace-nowrap text-sm font-semibold text-gray-800">
           {i18n.t('landing.problem.node.ksef')}
         </span>

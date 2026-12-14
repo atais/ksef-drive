@@ -1,9 +1,6 @@
 import type { pl } from './pl'
 
 export const en: Record<keyof typeof pl, string> = {
-  'landing.title': 'KSEF drive',
-  'landing.subtitle': 'Invoices from KSEF, organized and copied to your Google Drive. One place to browse, categorize, and reconcile them.',
-  'landing.login': 'Sign in with Google',
   'landing.feature1.title': 'Sync invoices from KSEF',
   'landing.feature1.description': 'One click on Sync pulls invoices in from KSEF, no manual export needed.',
   'landing.feature2.title': 'Browse invoices for any period',
@@ -15,12 +12,12 @@ export const en: Record<keyof typeof pl, string> = {
   'landing.feature5.title': 'Your data stays with you',
   'landing.feature5.description': "The KSeF Worker code stores nothing. Your invoices and settings live in your own Google Drive, and the app runs in your browser.",
   'landing.howItWorks': 'How it works',
-  'landing.problem.title': 'Invoices live in KSEF. You and your accountant need the same ones.',
-  'landing.problem.text': 'Mailing invoices or copying them by hand leaves two copies that drift apart over time.',
-  'landing.problem.solution': 'This app puts Google Drive between you: invoices come in from KSEF, you file them to your own Drive, and your accountant reads the same files.',
+  'landing.problem.title': 'Invoices live in KSEF. You and your accounting firm need the same ones.',
+  'landing.problem.text': 'Invoices from KSEF, organized and copied to your Google Drive. One place to browse, categorize, and reconcile them. Mailing invoices or copying them by hand leaves two copies that drift apart over time.',
+  'landing.problem.solution': 'This app puts Google Drive between you: invoices come in from KSEF, you file them to your own Drive, and your accounting firm reads the same files.',
   'landing.problem.node.ksef': 'KSEF',
-  'landing.problem.node.user': 'User',
-  'landing.problem.node.accountant': 'Accountant',
+  'landing.problem.node.user': 'Entrepreneur (You)',
+  'landing.problem.node.accountant': 'Accounting firm',
   'landing.problem.node.drive': 'Google Drive',
   'landing.problem.benefit.private.title': 'Private',
   'landing.problem.benefit.private.description': 'Invoices and settings live in your own Google Drive. The app runs in your browser.',
@@ -29,8 +26,8 @@ export const en: Record<keyof typeof pl, string> = {
   'landing.problem.benefit.backup.title': 'Backed up',
   'landing.problem.benefit.backup.description': 'Every filed invoice is saved to Drive as an XML and a PDF file.',
   'landing.problem.benefit.access.title': 'Constant access',
-  'landing.problem.benefit.access.description': 'Once you share the archive folder in Drive, your accountant opens the files any time.',
-  'landing.problem.downside.title': 'Your accountant works in the folder layout',
+  'landing.problem.benefit.access.description': 'Once you share the archive folder in Drive, your accounting firm opens the files any time.',
+  'landing.problem.downside.title': 'Your accounting firm works in the folder layout',
   'landing.problem.downside.description': 'Files sit in year, month and category folders as PDF and XML files. You share that archive folder in Drive.',
 
   'nav.ksef': 'KSEF',
@@ -45,7 +42,7 @@ export const en: Record<keyof typeof pl, string> = {
   'header.ksefConnectedTooltip': 'KSEF connected',
   'header.ksefIssuesTooltip': 'KSEF connection issues',
   'header.logout': 'Logout',
-  'header.login': 'Login',
+  'header.login': 'Sign in with Google',
 
   'sidebar.loadingFolders': 'Loading folders...',
   'sidebar.noFolders': 'No folders yet',
