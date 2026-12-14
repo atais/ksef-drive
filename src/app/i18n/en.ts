@@ -14,8 +14,6 @@ export const en: Record<keyof typeof pl, string> = {
   'landing.problem.title': 'One source of truth for you and your accounting firm, aligned with KSeF',
   'landing.problem.text': 'Invoices from KSeF land in your Google Drive as tidy PDF and XML files. You browse and categorize them, your accounting firm reads the same files. No emails, no retyping.',
   'landing.why': 'Why it is worth it',
-  'landing.cta.title': 'Start in a minute',
-  'landing.cta.text': 'Sign in with Google and connect KSeF. Your invoices land in your Drive.',
   'landing.problem.node.ksef': 'KSEF',
   'landing.problem.node.user': 'Entrepreneur (You)',
   'landing.problem.node.accountant': 'Accounting firm',

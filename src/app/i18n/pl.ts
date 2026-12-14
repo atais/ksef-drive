@@ -12,8 +12,6 @@ export const pl = {
   'landing.problem.title': 'Jedno źródło prawdy dla Ciebie i biura rachunkowego, zgodne z KSeF',
   'landing.problem.text': 'Faktury z KSeF trafiają na Twój Google Drive jako uporządkowane pliki PDF i XML. Ty je przeglądasz i kategoryzujesz, biuro rachunkowe czyta te same pliki. Bez maili i przepisywania.',
   'landing.why': 'Dlaczego warto',
-  'landing.cta.title': 'Zacznij w minutę',
-  'landing.cta.text': 'Zaloguj się kontem Google i podłącz KSeF. Faktury trafią na Twój Dysk.',
   'landing.problem.node.ksef': 'KSeF',
   'landing.problem.node.user': 'Przedsiębiorca (Ty)',
   'landing.problem.node.accountant': 'Biuro rachunkowe',
