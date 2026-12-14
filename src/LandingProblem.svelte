@@ -24,9 +24,9 @@
 <section class="bg-white px-4 sm:px-6 py-16 sm:py-20">
   <div class="mx-auto max-w-5xl">
     <div class="text-center">
-      <h2 class="mx-auto max-w-3xl text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
+      <h1 class="mx-auto max-w-3xl text-3xl sm:text-4xl font-bold tracking-tight text-gray-900">
         {i18n.t('landing.problem.title')}
-      </h2>
+      </h1>
       <p class="mx-auto mt-4 max-w-2xl text-lg text-gray-600">{i18n.t('landing.problem.text')}</p>
     </div>
 

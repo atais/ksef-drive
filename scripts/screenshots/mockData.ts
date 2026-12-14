@@ -3,7 +3,6 @@ import type { InvoiceMetadata } from '../../src/ksef/invoiceApi'
 const NIP_WEIGHTS = [6, 5, 7, 2, 3, 4, 5, 6, 7]
 const ADDRESS = 'ul. Przykładowa 1, 00-001 Warszawa'
 
-// A remainder of 10 has no NIP, so the digit check below rejects it on its own.
 export function isValidNipChecksum(nip: string | undefined): boolean {
   if (!nip || !/^\d{10}$/.test(nip)) return false
   const sum = NIP_WEIGHTS.reduce((acc, weight, i) => acc + weight * Number(nip[i]), 0)
