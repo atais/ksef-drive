@@ -17,7 +17,7 @@ Three layers. `gdrive` and `ksef` are peers that must not import each other —
 - `src/app/` — all app logic: session, navigation, filing rules, page stores.
   `.svelte.ts` files hold runes-based state classes, plain `.ts` holds pure logic.
 - `src/*.svelte` — markup and wiring only, no business logic
-- `scripts/screenshots/`: landing screenshots from mocked Drive and KSeF (`npm run screenshots`). May import `tests/support/`; `src/` never imports `scripts/` or `tests/`.
+- `scripts/screenshots/`: landing screenshots from mocked Drive and KSeF (`npm run screenshots`). May import `tests/support/`; `src/` never imports `scripts/` or `tests/`. Generator inputs are tracked files only: never make it read a gitignored or untracked file, so a clean clone regenerates everything.
 
 Components read shared state from the `app/` singletons (`session`,
 `navigation`, `categoriesStore`, `invoicesDb`, `filesStore`, `folderTree`)
