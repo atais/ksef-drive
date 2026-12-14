@@ -32,6 +32,3 @@ client_secret_*.json
 # Tests and TypeScript build info
 coverage
 *.tsbuildinfo
-
-# Local Drive listing template for the landing screenshot, never committed
-scripts/screenshots/drive/

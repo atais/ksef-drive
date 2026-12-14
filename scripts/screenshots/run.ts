@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core'
 import { createServer } from 'vite'
-import { driveTemplateAvailable, renderDriveListing } from './driveListing.ts'
+import { renderDriveListing } from './driveListing.ts'
 import { installMocks, seedSession, type MockBackend } from './mockBackend.ts'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -209,10 +209,6 @@ async function main(): Promise<void> {
     })
     for (const lang of LANGS) {
       for (const shot of SHOTS) {
-        if (shot.listing && !driveTemplateAvailable()) {
-          console.log(`skipped ${shot.name}-${lang}: no local Drive template, the committed PNG stays`)
-          continue
-        }
         console.log(await capture(browser, baseUrl, shot, lang))
       }
     }
