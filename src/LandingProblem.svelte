@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, UserCircle, Calculator, LockClosed, Eye, CloudArrowUp, Clock, ExclamationTriangle } from 'svelte-hero-icons'
+  import { Icon, UserCircle, Calculator, LockClosed, CloudArrowUp, Clock, ExclamationTriangle } from 'svelte-hero-icons'
   import { i18n } from './app/i18n.svelte'
 
   const BENEFITS = $derived([
@@ -7,11 +7,6 @@
       icon: LockClosed,
       title: i18n.t('landing.problem.benefit.private.title'),
       description: i18n.t('landing.problem.benefit.private.description'),
-    },
-    {
-      icon: Eye,
-      title: i18n.t('landing.problem.benefit.view.title'),
-      description: i18n.t('landing.problem.benefit.view.description'),
     },
     {
       icon: CloudArrowUp,
@@ -73,11 +68,9 @@
       </div>
     </div>
 
-    <p class="mx-auto mt-10 max-w-2xl text-center text-lg font-medium text-gray-800">
-      {i18n.t('landing.problem.solution')}
-    </p>
+    <h2 class="mt-16 text-center text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">{i18n.t('landing.why')}</h2>
 
-    <div class="mt-12 grid gap-4 sm:grid-cols-2">
+    <div class="mt-8 grid gap-4 sm:grid-cols-3">
       {#each BENEFITS as benefit (benefit.title)}
         <div class="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
           <div class="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-[#2684FC]/10">
