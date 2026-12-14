@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { OWNER } from './mockData.ts'
@@ -98,6 +98,7 @@ const DRIVE_DIR = fileURLToPath(new URL('./drive/', import.meta.url))
 const ROW_FILES: Record<string, string> = { '.pdf': 'row-pdf.html', '.xml': 'row-xml.html' }
 const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
 
+export const driveTemplateAvailable = (): boolean => existsSync(join(DRIVE_DIR, 'listing.html'))
 const readTemplate = (file: string): string => readFileSync(join(DRIVE_DIR, file), 'utf8')
 const escapeHtml = (value: string): string => value.replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch])
 
