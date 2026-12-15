@@ -14,6 +14,10 @@
   import { i18n } from './app/i18n.svelte'
 
   session.restore()
+
+  $effect(() => {
+    if (session.user) navigation.syncUrl()
+  })
 </script>
 
 <div class="w-full min-h-screen flex flex-col bg-white">

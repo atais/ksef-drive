@@ -35,6 +35,11 @@ export class FolderTree {
     return this.expanded.has(yearId)
   }
 
+  reveal(monthId: string) {
+    const year = this.years.find((candidate) => candidate.months.some((month) => month.id === monthId))
+    if (year && !this.expanded.has(year.id)) this.toggle(year.id)
+  }
+
   toggle(yearId: string) {
     const next = new Set(this.expanded)
     if (!next.delete(yearId)) next.add(yearId)

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { Icon, ChevronDown, ChevronRight, ArchiveBox, CheckCircle } from 'svelte-hero-icons'
   import { archiveSettings } from './app/archiveSettings.svelte'
   import { folderTree } from './app/folderTree.svelte'
@@ -11,6 +12,12 @@
     void session.rootFolderId
     void archiveSettings.completionName
     return folderTree.load()
+  })
+
+  // Opening a month from the URL has to expand its year; depending only on the id keeps a manual collapse intact.
+  $effect(() => {
+    const monthId = navigation.selectedFolderId
+    if (monthId) untrack(() => folderTree.reveal(monthId))
   })
 </script>
 
@@ -45,7 +52,7 @@
                   <li>
                     <button
                       type="button"
-                      onclick={() => navigation.selectFolder(month.id)}
+                      onclick={() => navigation.selectMonth(month.name)}
                       class="w-full flex items-center justify-between text-left pl-10 pr-4 py-2 text-sm transition-colors {navigation.highlightedFolderId === month.id ? 'bg-blue-50 text-blue-700 font-medium' : 'text-gray-600 hover:bg-gray-50'}"
                     >
                       <span>{month.name}</span>
