@@ -48,6 +48,7 @@ export const pl = {
 
   'footer.github': 'GitHub',
   'footer.privacy': 'Polityka prywatności',
+  'footer.reportBug': 'Zgłoś błąd!',
 
   'confirm.cancel': 'Anuluj',
   'confirm.confirm': 'Potwierdź',

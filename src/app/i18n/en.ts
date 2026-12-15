@@ -50,6 +50,7 @@ export const en: Record<keyof typeof pl, string> = {
 
   'footer.github': 'GitHub',
   'footer.privacy': 'Privacy policy',
+  'footer.reportBug': 'Report a bug!',
 
   'confirm.cancel': 'Cancel',
   'confirm.confirm': 'Confirm',

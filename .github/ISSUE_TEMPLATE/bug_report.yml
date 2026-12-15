@@ -1,0 +1,24 @@
+name: Bug report
+description: Something in KSeF Drive does not work
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Filled in by the Report a bug link. Also shown in the app footer.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened
+      description: Steps to reproduce and what you saw. Do not paste tokens, keys or invoices.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
