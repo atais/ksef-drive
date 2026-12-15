@@ -1,5 +1,11 @@
 // KSeF's API sends no CORS headers.
-const KSEF_API = import.meta.env.DEV ? '/api/ksef' : import.meta.env.VITE_KSEF_API_BASE
+const DEFAULT_KSEF_API = import.meta.env.DEV ? '/api/ksef' : import.meta.env.VITE_KSEF_API_BASE
+let ksefApi = DEFAULT_KSEF_API
+
+// A user's own relay replaces the default; undefined restores it.
+export function setKsefApiBase(url?: string) {
+  ksefApi = url || DEFAULT_KSEF_API
+}
 
 export interface KsefRequest extends RequestInit {
   token?: string
@@ -21,7 +27,7 @@ export async function ksefFetch(path: string, { token, headers, ...init }: KsefR
   const timeout = AbortSignal.timeout(KSEF_TIMEOUT_MS)
   let response: Response
   try {
-    response = await fetch(`${KSEF_API}${path}`, {
+    response = await fetch(`${ksefApi}${path}`, {
       ...init,
       signal: timeout,
       headers: {

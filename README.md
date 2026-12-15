@@ -140,7 +140,7 @@ Go to [Google Cloud Console](https://console.cloud.google.com/):
 
 Repo Settings → Secrets and variables → Actions. The build reads these four:
 - `VITE_GOOGLE_CLIENT_ID`: the OAuth Client ID (same as `.env.local`)
-- `VITE_KSEF_API_BASE`: the Cloudflare Worker proxy URL for production builds (see `.env.example`)
+- `VITE_KSEF_API_BASE`: the Cloudflare Worker proxy URL for production builds (see `.env.example`); a user's own relay overrides it at runtime
 - `VITE_GOOGLE_API_KEY`: API key for the Google Picker (see `.env.example`)
 - `VITE_GOOGLE_APP_ID`: Google Cloud project number (see `.env.example`)
 
@@ -229,6 +229,15 @@ Stored credentials (`ksef_credentials.json` in the config folder) are deleted on
 
 Status meanings: the status table in `open-api.json` (`AuthenticationOperationStatusResponse`).
 
+### KSeF relay
+
+KSeF sends no CORS headers, so every KSeF request goes through a Cloudflare Worker ([ksef-drive/relay](https://github.com/ksef-drive/relay)) that sees tokens and invoice XML in plain text. The default is the shared relay baked into the build (`VITE_KSEF_API_BASE`). Each user can run their own: the Deploy to Cloudflare button in that repo's README and in KSeF Settings copies it into their GitHub account and deploys it. Its `*.workers.dev` URL goes into **Own KSeF relay** and is saved as `proxyUrl` in `ksef_credentials.json`.
+
+- `normalizeRelayUrl` (`src/ksef/relayUrl.ts`) accepts only `https://` URLs without credentials, query or fragment, and strips trailing slashes. `setKsefApiBase` (`src/ksef/http.ts`) switches the base URL; `undefined` restores the default.
+- The relay is applied when credentials load or save (`useRelay`, `src/app/session.svelte.ts`). The last relay used is kept in `localStorage` (`ksef-drive-relay-seen`). When the stored `proxyUrl` differs from it, `vetRelay` skips KSeF auth, shows a warning in KSeF Settings and waits for "Trust this relay and connect": whoever can write `.config` could otherwise redirect tokens to their own server. Only the default relay (no `proxyUrl`) is trusted on a browser with nothing recorded; any custom relay not yet seen there needs the click. A stored `proxyUrl` is re-run through `normalizeRelayUrl` on load, and one it rejects is never contacted. On a custom relay, status 460 does not delete the stored credentials.
+- A deployed copy is a fork and does not update itself. `.config` holds the certificate, the private key and the relay URL, so it must never be shared; share only the archive folders.
+- The Deploy button URL format is from Cloudflare's deploy-button docs (`url=<public repo URL>`). Not run end to end.
+
 ### Sign-out
 
 Sign-out clears the Google token kept in `sessionStorage`, forgets the picked archive folder, so the next sign-in opens `KSEFdrive` again, and reloads the page. It does not call `google.accounts.oauth2.revoke`. Revoking removes consent for every scope the user granted, so the next sign-in would ask for consent again ([Google guide](https://developers.google.com/identity/oauth2/web/guides/use-token-model)).
@@ -252,7 +261,7 @@ Drive listings, metadata and downloads give up after 60 s. Uploads give up after
 ## Known Limitations
 
 - Single-page app, no routing library (sidebar navigation)
-- Client-side OAuth only. The Cloudflare Worker in `worker/` is a CORS proxy for the KSeF API in production builds, not a backend.
+- Client-side OAuth only. The Cloudflare Worker in [ksef-drive/relay](https://github.com/ksef-drive/relay) is a CORS proxy for the KSeF API in production builds, not a backend. Users can run their own copy (see [KSeF relay](#ksef-relay)).
 - KSeF requires Polish tax ID + credentials
 - Drive folder listings return at most 1000 entries: `queryFiles` (`src/gdrive/driveApi.ts`) reads one page and does not follow `nextPageToken`. The expected-to-fail test in `driveApi.test.ts` records it.
 - Earlier versions searched all of My Drive for a folder named `ksef-drive`. The default is now `KSEFdrive` directly in My Drive root (`src/app/archive.ts:7`, `:10`), so an earlier archive is not found. Pick that folder with Choose folder in Settings.

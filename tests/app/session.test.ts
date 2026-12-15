@@ -223,6 +223,138 @@ function stubNetwork(answers: { challenge?: Response; poll?: Response } = {}) {
   })
 }
 
+describe('KSeF relay', () => {
+  const RELAY = 'https://relay.example.test'
+  const EVIL = 'https://evil.example.test'
+  const SEEN = 'ksef-drive-relay-seen'
+  let storage: ReturnType<typeof memoryStorage>
+  let authUrls: string[]
+
+  beforeEach(() => {
+    storage = memoryStorage()
+    vi.stubGlobal('localStorage', storage)
+    drive = createFakeDrive(TOKEN)
+    sessionStorage.setItem('gdrive_session', JSON.stringify({ accessToken: TOKEN, user: GOOGLE_USER }))
+    stubNetwork()
+    authUrls = []
+    const inner = globalThis.fetch
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/auth/')) authUrls.push(String(input))
+      return inner(input, init)
+    })
+  })
+
+  const seedCredentials = (credentials: object) => drive.seed(CREDENTIALS_FILE, JSON.stringify(credentials))
+
+  it('saving credentials records the relay and sends KSeF traffic to it', async () => {
+    session.user = GOOGLE_USER
+    session.accessToken = TOKEN
+    session.configFolderId = drive.seed('KSEFdrive/.config')
+
+    await session.saveKsefCredentials({ ...CREDENTIALS, proxyUrl: RELAY })
+
+    expect(storage.getItem(SEEN)).toBe(RELAY)
+    expect(authUrls.length).toBeGreaterThan(0)
+    expect(authUrls.every((url) => url.startsWith(`${RELAY}/auth/`))).toBe(true)
+  })
+
+  it('a browser with no recorded relay trusts the default relay', async () => {
+    seedCredentials(CREDENTIALS)
+
+    await session.restore()
+
+    expect(session.pendingRelay).toBeNull()
+    expect(storage.getItem(SEEN)).toBe('')
+    await vi.waitFor(() => expect(session.isConnected).toBe(true))
+  })
+
+  it('a custom relay never seen on this browser needs the trust click, even the first', async () => {
+    seedCredentials({ ...CREDENTIALS, proxyUrl: RELAY })
+
+    await session.restore()
+
+    expect(session.pendingRelay).toBe(RELAY)
+    expect(authUrls).toEqual([])
+    expect(storage.getItem(SEEN)).toBeNull()
+  })
+
+  it.each(['http://evil.example.test', 'https://good.example.test@evil.example.test', 'https://evil.example.test?x=1', 42])(
+    'a stored proxyUrl the form would reject (%j) is never contacted, even when it was "seen"',
+    async (proxyUrl) => {
+      storage.setItem(SEEN, String(proxyUrl))
+      seedCredentials({ ...CREDENTIALS, proxyUrl })
+
+      await session.restore()
+
+      expect(session.ksefError).toMatch(/https/)
+      expect(session.pendingRelay).toBeNull()
+      expect(authUrls).toEqual([])
+      expect(session.isConnected).toBe(false)
+    },
+  )
+
+  it('a stored proxyUrl with a trailing slash is normalized before use', async () => {
+    storage.setItem(SEEN, RELAY)
+    seedCredentials({ ...CREDENTIALS, proxyUrl: `${RELAY}/` })
+
+    await session.restore()
+
+    await vi.waitFor(() => expect(session.isConnected).toBe(true))
+    expect(authUrls.every((url) => url.startsWith(`${RELAY}/auth/`))).toBe(true)
+  })
+
+  it('a custom relay answering 460 does not get the stored credentials deleted', async () => {
+    storage.setItem(SEEN, RELAY)
+    seedCredentials({ ...CREDENTIALS, proxyUrl: RELAY })
+    stubNetwork({ poll: ok({ status: { code: 460, description: 'Certyfikat odwołany' } }) })
+
+    await session.restore()
+
+    await vi.waitFor(() => expect(session.ksefError).toMatch(/Certyfikat/))
+    expect(session.ksefCredentials).not.toBeNull()
+    expect(drive.paths().includes(CREDENTIALS_FILE)).toBe(true)
+  })
+
+  it('a relay that differs from the last one seen holds KSeF back until trusted', async () => {
+    storage.setItem(SEEN, RELAY)
+    seedCredentials({ ...CREDENTIALS, proxyUrl: EVIL })
+
+    await session.restore()
+
+    expect(session.pendingRelay).toBe(EVIL)
+    expect(session.ksefError).toMatch(/relay/i)
+    expect(authUrls).toEqual([])
+    expect(storage.getItem(SEEN)).toBe(RELAY)
+
+    await session.trustPendingRelay()
+
+    expect(session.pendingRelay).toBeNull()
+    expect(storage.getItem(SEEN)).toBe(EVIL)
+    expect(authUrls.length).toBeGreaterThan(0)
+    expect(authUrls.every((url) => url.startsWith(EVIL))).toBe(true)
+  })
+
+  it('adding a relay to credentials that had none is also held back', async () => {
+    storage.setItem(SEEN, '')
+    seedCredentials({ ...CREDENTIALS, proxyUrl: EVIL })
+
+    await session.restore()
+
+    expect(session.pendingRelay).toBe(EVIL)
+    expect(authUrls).toEqual([])
+  })
+
+  it('an unchanged relay connects without a prompt', async () => {
+    storage.setItem(SEEN, RELAY)
+    seedCredentials({ ...CREDENTIALS, proxyUrl: RELAY })
+
+    await session.restore()
+
+    expect(session.pendingRelay).toBeNull()
+    await vi.waitFor(() => expect(session.isConnected).toBe(true))
+  })
+})
+
 describe('KSeF auth failure', () => {
   beforeEach(() => {
     session.user = { email: 'a@example.test', name: 'A' }

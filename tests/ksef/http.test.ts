@@ -37,6 +37,32 @@ describe('ksefFetch base URL', () => {
   })
 })
 
+describe('setKsefApiBase', () => {
+  const RELAY = 'https://relay.example.test'
+
+  it('sends later requests to the given relay', async () => {
+    const { ksefFetch, setKsefApiBase } = await loadHttp(false)
+    setKsefApiBase(RELAY)
+    await ksefFetch('/auth/challenge')
+    expect(fetchMock.mock.calls[0][0]).toBe(`${RELAY}/auth/challenge`)
+  })
+
+  it('overrides the dev proxy', async () => {
+    const { ksefFetch, setKsefApiBase } = await loadHttp(true)
+    setKsefApiBase(RELAY)
+    await ksefFetch('/a')
+    expect(fetchMock.mock.calls[0][0]).toBe(`${RELAY}/a`)
+  })
+
+  it.each([undefined, ''])('restores the default for %j', async (value) => {
+    const { ksefFetch, setKsefApiBase } = await loadHttp(false)
+    setKsefApiBase(RELAY)
+    setKsefApiBase(value)
+    await ksefFetch('/a')
+    expect(fetchMock.mock.calls[0][0]).toBe(`${BASE}/a`)
+  })
+})
+
 describe('ksefFetch', () => {
   it('sends the Bearer header only when a token is given', async () => {
     const { ksefFetch } = await loadHttp(false)

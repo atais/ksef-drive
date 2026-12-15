@@ -6,6 +6,7 @@ import {
 } from '../gdrive/googleAuth'
 import { deleteFileByName, folderPath, readJsonFile, writeJsonFile, type DriveFile } from '../gdrive/driveApi'
 import { pickFolder } from '../gdrive/folderPicker'
+import { setKsefApiBase } from '../ksef/http'
 import { authenticateWithKsef, KsefAuthError, type KsefCredentials } from '../ksef/ksefAuth'
 import { ensureConfigFolder, ensureDefaultArchive, ensureYearFolders } from './archive'
 import { archiveSettings } from './archiveSettings.svelte'
@@ -13,6 +14,8 @@ import { categoriesStore } from './categoriesStore.svelte'
 import { errorMessage } from './errors'
 import { i18n } from './i18n.svelte'
 import { invoicesDb } from './invoicesDbStore.svelte'
+import { normalizeRelayUrl } from '../ksef/relayUrl'
+import { RELAY_SEEN_KEY, relayChanged } from './relay'
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || 'YOUR_CLIENT_ID_HERE'
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email'
@@ -34,7 +37,8 @@ interface StoredSession {
   user: GoogleUser
 }
 
-// Only the auth operation's verdict that the certificate is bad (status 460) drops them.
+// Only the auth operation's verdict that the certificate is bad (status 460) drops them, and only from the shared relay:
+// a custom relay could answer 460 to make the app delete the user's certificate.
 // A 401 is the short-lived operation token failing, and permission problems (415), server errors and network failures keep them.
 function isInvalidCredentialsError(error: unknown): boolean {
   return error instanceof KsefAuthError && error.code === 460
@@ -49,6 +53,9 @@ export class Session {
   ksefSessionToken = $state<string | null>(null)
 
   ksefError = $state<string | null>(null)
+
+  // Set while stored credentials name a relay this browser has not seen: KSeF is not contacted until the user trusts it.
+  pendingRelay = $state<string | null>(null)
 
   // Kept in localStorage rather than the archive itself, since it has to be known before the archive can be opened.
   archiveFolder = $state<DriveFile | null>(JSON.parse(localStorage.getItem(ARCHIVE_FOLDER_KEY) ?? 'null'))
@@ -126,6 +133,39 @@ export class Session {
     return readJsonFile<KsefCredentials>(token, configFolderId, CREDENTIALS_FILENAME)
   }
 
+  private useRelay(credentials: KsefCredentials) {
+    const relay = credentials.proxyUrl ?? ''
+    localStorage.setItem(RELAY_SEEN_KEY, relay)
+    setKsefApiBase(relay)
+    this.pendingRelay = null
+  }
+
+  // Anyone who can write .config can point proxyUrl at their own server, so a changed relay never gets a token unasked.
+  // proxyUrl comes from a file others may have written: anything the form would not accept never gets a request.
+  private vetRelay(credentials: KsefCredentials): boolean {
+    const raw = credentials.proxyUrl
+    const relay = raw ? (typeof raw === 'string' ? normalizeRelayUrl(raw) : null) : ''
+    if (relay === null) {
+      this.ksefError = i18n.t('credentials.relayInvalid')
+      return false
+    }
+    credentials.proxyUrl = relay || undefined
+    if (relayChanged(localStorage.getItem(RELAY_SEEN_KEY), relay)) {
+      this.pendingRelay = relay
+      this.ksefError = i18n.t('credentials.relayChanged')
+      return false
+    }
+    this.useRelay(credentials)
+    return true
+  }
+
+  async trustPendingRelay() {
+    const credentials = this.ksefCredentials
+    if (!credentials) return
+    this.useRelay(credentials)
+    await this.authenticateKsef(credentials)
+  }
+
   async restore() {
     try {
       localStorage.removeItem(STORAGE_KEY)
@@ -146,7 +186,7 @@ export class Session {
       await this.openArchive(stored.accessToken)
       this.ksefCredentials = await this.loadKsefCredentials(stored.accessToken, this.configFolderId!)
       this.persist()
-      if (this.ksefCredentials) void this.authenticateKsef(this.ksefCredentials)
+      if (this.ksefCredentials && this.vetRelay(this.ksefCredentials)) void this.authenticateKsef(this.ksefCredentials)
     } catch (error) {
       console.error('Session restore failed:', error)
       if (this.user) this.archiveError = errorMessage(error, i18n.t('session.archiveOpenFailed'))
@@ -166,7 +206,7 @@ export class Session {
       this.ksefCredentials = await this.loadKsefCredentials(token, this.configFolderId!)
       this.persist()
 
-      if (this.ksefCredentials) await this.authenticateKsef(this.ksefCredentials)
+      if (this.ksefCredentials && this.vetRelay(this.ksefCredentials)) await this.authenticateKsef(this.ksefCredentials)
     } catch (error) {
       console.error('Login/init failed:', error)
       if (this.user) this.archiveError = errorMessage(error, i18n.t('session.archiveOpenFailed'))
@@ -207,6 +247,7 @@ export class Session {
       await this.discarding
       await writeJsonFile(this.accessToken, this.configFolderId, CREDENTIALS_FILENAME, credentials)
       this.ksefCredentials = credentials
+      this.useRelay(credentials)
       this.persist()
       await this.authenticateKsef(credentials)
       if (this.ksefError && !this.ksefCredentials) throw new Error(this.ksefError)
@@ -232,7 +273,7 @@ export class Session {
       console.error('KSEF auth failed:', error)
       if (attempt !== this.authAttempt) return
       this.ksefError = errorMessage(error, String(error))
-      if (isInvalidCredentialsError(error)) {
+      if (isInvalidCredentialsError(error) && !credentials.proxyUrl) {
         this.discarding = this.discardKsefCredentials(attempt)
         await this.discarding
       }
