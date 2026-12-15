@@ -2,7 +2,7 @@
 
 Svelte app integrating [KSeF](https://www.podatki.gov.pl/ksef/) (Polish e-invoicing system) with Google Drive.
 
-**Live:** https://atais.github.io/ksef-drive/
+**Live:** https://ksef-drive.github.io/
 
 ## Tech Stack
 
@@ -17,7 +17,7 @@ Svelte app integrating [KSeF](https://www.podatki.gov.pl/ksef/) (Polish e-invoic
 
 1. **Clone & install**
    ```bash
-   git clone https://github.com/atais/ksef-drive
+   git clone https://github.com/ksef-drive/ksef-drive.github.io
    cd ksef-drive
    npm install
    ```
@@ -35,7 +35,7 @@ Svelte app integrating [KSeF](https://www.podatki.gov.pl/ksef/) (Polish e-invoic
    ```bash
    npm run dev
    ```
-   Serves at http://localhost:5173/ksef-drive/ (the browser is not opened automatically)
+   Serves at http://localhost:5173/ (the browser is not opened automatically)
 
 4. **Develop against the KSeF test environment** (optional)
    ```bash
@@ -133,7 +133,7 @@ Go to [Google Cloud Console](https://console.cloud.google.com/):
 3. Click your OAuth 2.0 Client ID
 4. Add Authorized redirect URIs:
    ```
-   https://atais.github.io/ksef-drive/
+   https://ksef-drive.github.io/
    ```
 
 ### 2. Add GitHub Secrets
@@ -150,7 +150,7 @@ Owner to confirm: Repo Settings → Pages → Source. The repo does not show thi
 
 ### 4. Privacy policy
 
-`public/privacy.html` is copied to `dist/` by Vite and published with the app at `https://atais.github.io/ksef-drive/privacy.html`. The footer links to it on the landing page and in the app. The Branding step in the Google OAuth setup points to this URL.
+`public/privacy.html` is copied to `dist/` by Vite and published with the app at `https://ksef-drive.github.io/privacy.html`. The footer links to it on the landing page and in the app. The Branding step in the Google OAuth setup points to this URL.
 
 ## Architecture
 
@@ -175,8 +175,8 @@ Components read state from `app/` singletons (`session`, `navigation`, `categori
    - (Optional) Google Identity Services (auto-enabled)
 4. Create OAuth 2.0 Client ID:
    - Application type: **Web application**
-   - Authorized JavaScript origins: `http://localhost:5173`, `https://atais.github.io`
-   - Authorized redirect URIs: `https://atais.github.io/ksef-drive/`
+   - Authorized JavaScript origins: `http://localhost:5173`, `https://ksef-drive.github.io`
+   - Authorized redirect URIs: `https://ksef-drive.github.io/`
 5. Download JSON credentials → rename to `.env.local`, extract `VITE_GOOGLE_CLIENT_ID`
 6. Google Auth Platform → Data Access: add the three scopes the app requests (`DRIVE_SCOPE` in `src/app/session.svelte.ts`):
    - `https://www.googleapis.com/auth/drive`
@@ -184,12 +184,12 @@ Components read state from `app/` singletons (`session`, `navigation`, `categori
    - `https://www.googleapis.com/auth/userinfo.email`
 7. Google Auth Platform → Audience: user type **External**, publishing status **In production**.
 8. Google Auth Platform → Branding:
-   - Application home page: `https://atais.github.io/ksef-drive/`
-   - Privacy policy link: `https://atais.github.io/ksef-drive/privacy.html` (served from `public/privacy.html`)
-   - Authorized domains: `atais.github.io`
+   - Application home page: `https://ksef-drive.github.io/`
+   - Privacy policy link: `https://ksef-drive.github.io/privacy.html` (served from `public/privacy.html`)
+   - Authorized domains: `ksef-drive.github.io`
 
    Google says these links "are required for all external production apps" ([support](https://support.google.com/cloud/answer/15549049)). The same page says the homepage "must be hosted on a verified domain you own". Whether `github.io` meets that rule is not verified.
-9. Credentials → API key for `VITE_GOOGLE_API_KEY`: restrict it to the Google Picker API and to the HTTP referrers `http://localhost:5173/*` and `https://atais.github.io/*`. `VITE_GOOGLE_APP_ID` is the Picker app ID (`src/gdrive/folderPicker.ts`). Which Google value it takes (project number or other) is not verified. Whether the Picker also needs `https://docs.google.com/*` as a referrer is not verified: Google's Picker guide names it, and the Picker loaded with the list above.
+9. Credentials → API key for `VITE_GOOGLE_API_KEY`: restrict it to the Google Picker API and to the HTTP referrers `http://localhost:5173/*` and `https://ksef-drive.github.io/*`. `VITE_GOOGLE_APP_ID` is the Picker app ID (`src/gdrive/folderPicker.ts`). Which Google value it takes (project number or other) is not verified. Whether the Picker also needs `https://docs.google.com/*` as a referrer is not verified: Google's Picker guide names it, and the Picker loaded with the list above.
 
 The `drive` scope is restricted ([Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)). Google's [unverified apps](https://support.google.com/cloud/answer/7454865) page says the app "might display an 'unverified app' screen before it displays the consent screen", and its quota table says "100 new users in total, after the app presents the unverified app screen". Whether users who only see that screen count toward the cap is not verified. The [user cap](https://support.google.com/cloud/answer/15549945) "applies over the entire lifetime of the project, and it cannot be reset or changed."
 

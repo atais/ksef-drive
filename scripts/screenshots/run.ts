@@ -202,7 +202,7 @@ async function main(): Promise<void> {
   let browser: Browser | undefined
   try {
     await vite.listen()
-    const baseUrl = `http://127.0.0.1:${port}/ksef-drive/`
+    const baseUrl = `http://127.0.0.1:${port}/`
     browser = await chromium.launch({
       channel: process.env.CHROME_PATH ? undefined : 'chrome',
       executablePath: process.env.CHROME_PATH || undefined,

@@ -16,7 +16,7 @@ function latestTag(): string {
 const version = latestTag()
 
 export default defineConfig({
-  base: '/ksef-drive/',
+  base: '/',
   define: { __APP_VERSION__: JSON.stringify(version) },
   plugins: [svelte()],
   server: {
