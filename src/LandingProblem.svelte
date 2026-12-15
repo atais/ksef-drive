@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, UserCircle, Calculator, LockClosed, CloudArrowUp, Clock, ExclamationTriangle } from 'svelte-hero-icons'
+  import { Icon, UserCircle, Calculator, LockClosed, CloudArrowUp, ArrowPath, ExclamationTriangle } from 'svelte-hero-icons'
   import { i18n } from './app/i18n.svelte'
 
   const BENEFITS = $derived([
@@ -14,7 +14,7 @@
       description: i18n.t('landing.problem.benefit.backup.description'),
     },
     {
-      icon: Clock,
+      icon: ArrowPath,
       title: i18n.t('landing.problem.benefit.access.title'),
       description: i18n.t('landing.problem.benefit.access.description'),
     },
@@ -33,9 +33,9 @@
     <div class="relative mx-auto mt-12 w-full max-w-md aspect-[4/3]">
       <svg viewBox="0 0 400 300" class="absolute inset-0 h-full w-full" aria-hidden="true">
         <g stroke="#9CA3AF" stroke-width="3" stroke-linecap="round">
-          <line x1="200" y1="160" x2="200" y2="40" />
-          <line x1="200" y1="160" x2="80" y2="240" />
-          <line x1="200" y1="160" x2="320" y2="240" />
+          <line x1="200" y1="40" x2="200" y2="160" />
+          <line x1="80" y1="240" x2="200" y2="160" />
+          <line x1="320" y1="240" x2="200" y2="160" />
         </g>
       </svg>
 
@@ -46,10 +46,10 @@
         </span>
       </div>
 
-      <div class="absolute left-1/2 top-[53.333%] -translate-x-1/2 -translate-y-1/2 flex h-16 w-16 items-center justify-center rounded-full bg-white shadow-lg ring-2 ring-gray-200">
-        <img src="{import.meta.env.BASE_URL}drive.png" alt="" class="h-9 w-9" />
-        <span class="absolute left-1/2 top-full mt-2 -translate-x-1/2 whitespace-nowrap rounded bg-white px-1 text-sm font-semibold text-gray-800">
-          {i18n.t('landing.problem.node.drive')}
+      <div class="absolute left-1/2 top-[53.333%] -translate-x-1/2 -translate-y-1/2 flex h-20 w-20 items-center justify-center rounded-full bg-white shadow-lg ring-2 ring-[#2684FC]">
+        <img src="{import.meta.env.BASE_URL}app-icon.png" alt="" class="h-12 w-12" />
+        <span class="absolute left-1/2 top-full mt-2 -translate-x-1/2 whitespace-nowrap text-sm font-bold text-[#2684FC]">
+          {i18n.t('landing.problem.node.app')}
         </span>
       </div>
 
