@@ -7,6 +7,7 @@ export interface KsefCertificateCredentials {
   certPem: string
   keyPem: string
   keyPassword: string
+  proxyUrl?: string
 }
 
 export type KsefCredentials = KsefCertificateCredentials

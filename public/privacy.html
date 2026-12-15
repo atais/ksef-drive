@@ -127,7 +127,9 @@
           Worker forwards each request to <code>https://api.ksef.mf.gov.pl/v2</code> and returns KSeF's response, so invoice
           data passes through it. It forwards the request method, the body, the Content-Type header and the Authorization
           header. It serves requests only from <code>https://ksef-drive.github.io</code>. The Worker code in the repository
-          stores nothing.
+          stores nothing. You can run your own copy of the Worker and enter its URL in the KSeF settings; KSeF traffic then
+          goes through your relay instead of the shared one, and the developer's Worker does not see it. The URL is saved
+          with your KSeF credentials in the <code>.config</code> folder on your Drive, which you should not share.
         </p>
         <p>Signing with your certificate (XAdES) and rendering PDF files happen in your browser.</p>
 
@@ -251,7 +253,10 @@
           Aplikacja wysyła żądania do KSeF (logowanie, zapytania o faktury i pobieranie XML faktur) przez Cloudflare Worker.
           Worker przekazuje każde żądanie do <code>https://api.ksef.mf.gov.pl/v2</code> i zwraca odpowiedź KSeF, więc dane
           faktur przechodzą przez niego. Przekazuje metodę żądania, treść, nagłówek Content-Type i nagłówek Authorization.
-          Obsługuje żądania tylko z <code>https://ksef-drive.github.io</code>. Kod Workera w repozytorium niczego nie zapisuje.
+          Obsługuje żądania tylko z <code>https://ksef-drive.github.io</code>. Kod Workera w repozytorium niczego nie zapisuje. Możesz uruchomić własną kopię Workera i wpisać jej adres
+          w ustawieniach KSeF; ruch do KSeF idzie wtedy przez Twój przekaźnik, a nie wspólny, i Worker dewelopera go nie
+          widzi. Adres jest zapisany razem z danymi logowania KSeF w folderze <code>.config</code> na Twoim Dysku, którego
+          nie należy udostępniać.
         </p>
         <p>Podpisywanie XAdES certyfikatem i generowanie plików PDF odbywają się w przeglądarce.</p>
 

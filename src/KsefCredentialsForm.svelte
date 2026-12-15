@@ -6,6 +6,7 @@
   import { i18n } from './app/i18n.svelte'
   import ErrorBanner from './ErrorBanner.svelte'
   import Spinner from './Spinner.svelte'
+  import { RELAY_DEPLOY_URL } from './app/relay'
   import type { KsefCredentials } from './ksef/ksefAuth'
 
   interface Props {
@@ -101,6 +102,32 @@
         class="field w-full"
         disabled={session.savingCredentials}
       />
+    </div>
+
+    <div>
+      <label for="relay" class="block text-sm font-semibold text-gray-900 mb-2">{i18n.t('credentials.relay')}</label>
+      <input
+        id="relay"
+        type="url"
+        bind:value={form.relay}
+        placeholder={i18n.t('credentials.relayPlaceholder')}
+        class="field w-full"
+        disabled={session.savingCredentials}
+      />
+      <p class="text-sm text-gray-500 mt-2">{i18n.t('credentials.relayHelp')}</p>
+      <a href={RELAY_DEPLOY_URL} target="_blank" rel="noopener" class="text-sm text-blue-600 hover:underline">
+        {i18n.t('credentials.relayDeploy')}
+      </a>
+      {#if currentCredentials}
+        <p class="text-sm text-gray-700 mt-2">
+          {i18n.t('credentials.relayCurrent', { relay: currentCredentials.proxyUrl ?? i18n.t('credentials.relayDefault') })}
+        </p>
+      {/if}
+      {#if session.pendingRelay !== null}
+        <button type="button" class="btn btn-primary mt-3" onclick={() => session.trustPendingRelay()}>
+          {i18n.t('credentials.relayTrust')}
+        </button>
+      {/if}
     </div>
 
     <ErrorBanner message={form.error || session.ksefError} />

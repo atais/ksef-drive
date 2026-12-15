@@ -1,4 +1,5 @@
 import type { KsefCredentials } from '../ksef/ksefAuth'
+import { normalizeRelayUrl } from '../ksef/relayUrl'
 import { isValidNip, NIP_LENGTH, toNipInput } from '../ksef/nip'
 import { errorMessage } from './errors'
 import { i18n } from './i18n.svelte'
@@ -19,6 +20,7 @@ export class CredentialsForm {
   certPem = $state('')
   keyPem = $state('')
   keyPassword = $state('')
+  relay = $state('')
   error = $state('')
 
   readonly isEdit: boolean
@@ -28,6 +30,7 @@ export class CredentialsForm {
     this.current = current
     this.isEdit = !!current
     this.nip = current?.nip ?? ''
+    this.relay = current?.proxyUrl ?? ''
   }
 
   setNip(value: string) {
@@ -54,7 +57,16 @@ export class CredentialsForm {
       return null
     }
 
-    return { method: 'certificate', nip: this.nip, certPem, keyPem, keyPassword }
+    const credentials: KsefCredentials = { method: 'certificate', nip: this.nip, certPem, keyPem, keyPassword }
+    if (this.relay.trim()) {
+      const proxyUrl = normalizeRelayUrl(this.relay)
+      if (!proxyUrl) {
+        this.error = i18n.t('credentials.relayInvalid')
+        return null
+      }
+      credentials.proxyUrl = proxyUrl
+    }
+    return credentials
   }
 
   async submit(save: (credentials: KsefCredentials) => Promise<void>) {
