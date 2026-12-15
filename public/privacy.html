@@ -78,7 +78,7 @@
     <main>
       <section id="en" lang="en">
         <h1>Privacy policy</h1>
-        <p class="meta">Effective date: 2026-12-10. <a href="#pl">Polski</a></p>
+        <p class="meta">Effective date: 2026-12-15. <a href="#pl">Polski</a></p>
 
         <h2>What this app is</h2>
         <p>
@@ -123,13 +123,29 @@
 
         <h2>KSeF</h2>
         <p>
-          The app sends KSeF requests (sign-in, invoice queries and invoice XML downloads) through a Cloudflare Worker. The
-          Worker forwards each request to <code>https://api.ksef.mf.gov.pl/v2</code> and returns KSeF's response, so invoice
-          data passes through it. It forwards the request method, the body, the Content-Type header and the Authorization
-          header. It serves requests only from <code>https://ksef-drive.github.io</code>. The Worker code in the repository
-          stores nothing. You can run your own copy of the Worker and enter its URL in the KSeF settings; KSeF traffic then
-          goes through your relay instead of the shared one, and the developer's Worker does not see it. The URL is saved
-          with your KSeF credentials in the <code>.config</code> folder on your Drive, which you should not share.
+          KSeF does not accept requests from a browser, so the app sends its KSeF requests (sign-in, invoice queries and
+          invoice XML downloads) through a relay, which is a Cloudflare Worker. The relay forwards each request to
+          <code>https://api.ksef.mf.gov.pl/v2</code> and returns KSeF's response. It forwards the request method, the body,
+          the Content-Type header and the Authorization header, and it serves requests only from
+          <code>https://ksef-drive.github.io</code>.
+        </p>
+        <p>
+          Everything the app sends to KSeF passes through the relay in a form the relay can read: your NIP (tax ID), the
+          signed sign-in request (it contains your certificate, not your private key or its password), your KSeF access and
+          refresh tokens, and your invoices as XML. Your Google data does not go through the relay.
+        </p>
+        <p>
+          The relay's code is in the <a href="https://github.com/ksef-drive/relay">ksef-drive/relay</a> repository on
+          GitHub. It stores and logs nothing. That describes the code only: whoever runs a relay can read what passes
+          through it, and Cloudflare, which hosts it, handles every request under its own terms. The shared relay that the
+          hosted app uses by default is run by the developer.
+        </p>
+        <p>
+          To keep that traffic to yourself, run your own copy of the relay and enter its URL in the field "Own KSeF relay"
+          in the KSeF settings. KSeF traffic then goes through your relay, and the developer's relay does not see it. The URL
+          is saved with your KSeF credentials in the <code>.config</code> folder on your Drive, which you should not share:
+          anyone who can edit that file can point the app at another relay. When the saved relay differs from the last one
+          this browser used, the app does not contact KSeF until you confirm it.
         </p>
         <p>Signing with your certificate (XAdES) and rendering PDF files happen in your browser.</p>
 
@@ -147,16 +163,20 @@
           </li>
           <li>localStorage key <code>ksef-drive-archive-folder</code>: the archive folder you picked (its ID and name).</li>
           <li>localStorage key <code>ksef-drive-lang</code>: your chosen language.</li>
+          <li>
+            localStorage key <code>ksef-drive-relay-seen</code>: the relay URL this browser used last (empty for the shared
+            relay).
+          </li>
         </ul>
         <p>
-          Sign-out clears the session and the archive folder choice, then reloads the page. The language choice stays. Sign-out
+          Sign-out clears the session and the archive folder choice, then reloads the page. The language choice and the last relay stay. Sign-out
           does not revoke the app's access at Google. Use the link in the section on deletion below for that.
         </p>
 
         <h2>Cookies, analytics and sharing</h2>
         <p>
-          The app sets no cookies and includes no analytics, advertising or tracking code. The app does not share your data.
-          Invoice and Drive data goes only to Google and to KSeF. KSeF traffic goes through the Cloudflare Worker relay, as described above.
+          The app sets no cookies and includes no analytics, advertising or tracking code. The app sends your data to Google, to
+          KSeF and to the relay in between, and nowhere else.
         </p>
 
         <h2>Limited Use</h2>
@@ -169,12 +189,15 @@
         <h2>Who can read your data</h2>
         <p>
           The developer has no access to your Google Drive data. The app sends that data only between your browser and Google.
+          KSeF data is different: it passes through the relay, so whoever runs the relay can read it. On the shared relay
+          that is the developer, and the relay's code does not store or log it. If you do not want the developer to be able
+          to see it, run your own relay.
         </p>
 
         <h2>Retention and deletion</h2>
         <p>
-          Your files stay in your Google Drive. The app keeps no copy on any server. Files the app deletes go to the Drive
-          trash.
+          Your files stay in your Google Drive. Neither the app nor the relay's code keeps a copy on a server. Files the app
+          deletes go to the Drive trash.
         </p>
         <p>To delete invoices, settings or the KSeF credentials file, delete them in Drive.</p>
         <p>
@@ -204,7 +227,7 @@
 
       <section id="pl" lang="pl">
         <h1>Polityka prywatności</h1>
-        <p class="meta">Data wejścia w życie: 2026-12-10. <a href="#en">English</a></p>
+        <p class="meta">Data wejścia w życie: 2026-12-15. <a href="#en">English</a></p>
 
         <h2>Czym jest ta aplikacja</h2>
         <p>
@@ -250,13 +273,29 @@
 
         <h2>KSeF</h2>
         <p>
-          Aplikacja wysyła żądania do KSeF (logowanie, zapytania o faktury i pobieranie XML faktur) przez Cloudflare Worker.
-          Worker przekazuje każde żądanie do <code>https://api.ksef.mf.gov.pl/v2</code> i zwraca odpowiedź KSeF, więc dane
-          faktur przechodzą przez niego. Przekazuje metodę żądania, treść, nagłówek Content-Type i nagłówek Authorization.
-          Obsługuje żądania tylko z <code>https://ksef-drive.github.io</code>. Kod Workera w repozytorium niczego nie zapisuje. Możesz uruchomić własną kopię Workera i wpisać jej adres
-          w ustawieniach KSeF; ruch do KSeF idzie wtedy przez Twój przekaźnik, a nie wspólny, i Worker dewelopera go nie
-          widzi. Adres jest zapisany razem z danymi logowania KSeF w folderze <code>.config</code> na Twoim Dysku, którego
-          nie należy udostępniać.
+          KSeF nie przyjmuje żądań z przeglądarki, więc aplikacja wysyła żądania do KSeF (logowanie, zapytania o faktury i
+          pobieranie XML faktur) przez przekaźnik, czyli Cloudflare Worker. Przekaźnik przekazuje każde żądanie do
+          <code>https://api.ksef.mf.gov.pl/v2</code> i zwraca odpowiedź KSeF. Przekazuje metodę żądania, treść, nagłówek
+          Content-Type i nagłówek Authorization. Obsługuje żądania tylko z <code>https://ksef-drive.github.io</code>.
+        </p>
+        <p>
+          Wszystko, co aplikacja wysyła do KSeF, przechodzi przez przekaźnik w postaci, którą on odczyta: Twój NIP,
+          podpisane żądanie logowania (zawiera Twój certyfikat, ale nie klucz prywatny ani jego hasło), tokeny dostępu i
+          odświeżania KSeF oraz faktury w formacie XML. Dane z Google nie przechodzą przez przekaźnik.
+        </p>
+        <p>
+          Kod przekaźnika jest w repozytorium <a href="https://github.com/ksef-drive/relay">ksef-drive/relay</a> na GitHubie.
+          Niczego nie zapisuje ani nie loguje. Dotyczy to tylko kodu: każdy, kto prowadzi przekaźnik, może odczytać to, co
+          przez niego przechodzi, a Cloudflare, który go hostuje, obsługuje każde żądanie na własnych warunkach. Wspólny
+          przekaźnik, z którego domyślnie korzysta aplikacja, prowadzi deweloper.
+        </p>
+        <p>
+          Aby ten ruch zostawić tylko dla siebie, uruchom własną kopię przekaźnika i wpisz jej adres w polu „Własny
+          przekaźnik KSeF” w ustawieniach KSeF. Ruch do KSeF idzie wtedy przez Twój przekaźnik, a przekaźnik dewelopera go nie
+          widzi. Adres jest zapisany razem z danymi logowania KSeF w folderze <code>.config</code> na Twoim Dysku, którego nie
+          należy udostępniać: kto może edytować ten plik, może skierować aplikację do innego przekaźnika. Gdy zapisany
+          przekaźnik różni się od ostatnio używanego w tej przeglądarce, aplikacja nie łączy się z KSeF, dopóki tego nie
+          potwierdzisz.
         </p>
         <p>Podpisywanie XAdES certyfikatem i generowanie plików PDF odbywają się w przeglądarce.</p>
 
@@ -274,16 +313,20 @@
           </li>
           <li>localStorage, klucz <code>ksef-drive-archive-folder</code>: wybrany folder archiwum (identyfikator i nazwa).</li>
           <li>localStorage, klucz <code>ksef-drive-lang</code>: wybrany język.</li>
+          <li>
+            localStorage, klucz <code>ksef-drive-relay-seen</code>: adres przekaźnika, którego ta przeglądarka użyła
+            ostatnio (pusty dla wspólnego przekaźnika).
+          </li>
         </ul>
         <p>
-          Wylogowanie czyści sesję i wybór folderu archiwum, a potem przeładowuje stronę. Wybór języka zostaje. Wylogowanie
+          Wylogowanie czyści sesję i wybór folderu archiwum, a potem przeładowuje stronę. Wybór języka i ostatni przekaźnik zostają. Wylogowanie
           nie odbiera aplikacji dostępu na koncie Google. Zrobisz to pod adresem podanym w sekcji o usuwaniu danych.
         </p>
 
         <h2>Pliki cookie, analityka i udostępnianie</h2>
         <p>
-          Aplikacja nie ustawia plików cookie i nie zawiera kodu analityki, reklam ani śledzenia. Aplikacja nie udostępnia danych.
-          Dane faktur i Dysku trafiają tylko do Google i do KSeF. Ruch do KSeF idzie przez przekaźnik Cloudflare Worker, jak opisano wyżej.
+          Aplikacja nie ustawia plików cookie i nie zawiera kodu analityki, reklam ani śledzenia. Aplikacja wysyła Twoje dane do Google,
+          do KSeF i do przekaźnika pomiędzy nimi, i nigdzie indziej.
         </p>
 
         <h2>Ograniczone użycie</h2>
@@ -296,13 +339,15 @@
         <h2>Kto może czytać Twoje dane</h2>
         <p>
           Deweloper nie ma dostępu do danych z Twojego Dysku Google. Aplikacja przesyła te dane wyłącznie między przeglądarką
-          a Google.
+          a Google. Dane z KSeF są inne: przechodzą przez przekaźnik, więc może je odczytać każdy, kto ten przekaźnik prowadzi.
+          We wspólnym przekaźniku jest to deweloper, a kod przekaźnika ich nie zapisuje ani nie loguje. Jeśli nie chcesz, żeby
+          deweloper mógł je zobaczyć, uruchom własny przekaźnik.
         </p>
 
         <h2>Przechowywanie i usuwanie</h2>
         <p>
-          Pliki zostają na Twoim Dysku Google. Aplikacja nie zachowuje kopii na żadnym serwerze. Pliki, które aplikacja usuwa,
-          trafiają do kosza Dysku.
+          Pliki zostają na Twoim Dysku Google. Ani aplikacja, ani kod przekaźnika nie zachowuje kopii na serwerze. Pliki, które
+          aplikacja usuwa, trafiają do kosza Dysku.
         </p>
         <p>Aby usunąć faktury, ustawienia lub plik z certyfikatem KSeF, usuń je na Dysku.</p>
         <p>
