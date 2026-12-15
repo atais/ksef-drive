@@ -38,6 +38,8 @@ interface Shot {
   name: string
   drive(page: Page): Promise<void>
   listing?: boolean
+  // Chrome lays the PDF viewer out at half width when deviceScaleFactor is 2
+  scale?: number
 }
 
 async function settle(page: Page): Promise<void> {
@@ -137,6 +139,7 @@ const SHOTS: Shot[] = [
   },
   {
     name: 'preview',
+    scale: 1,
     drive: async (page) => {
       await syncInvoices(page)
       await acceptInvoices(page)
@@ -162,7 +165,7 @@ async function freePort(): Promise<number> {
 }
 
 async function capture(browser: Browser, baseUrl: string, shot: Shot, lang: Lang): Promise<string> {
-  const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 2, colorScheme: 'light', locale: 'en-US' })
+  const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: shot.scale ?? 2, colorScheme: 'light', locale: 'en-US' })
   try {
     await context.addInitScript(
       ([key, value]) => {
