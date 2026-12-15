@@ -21,11 +21,16 @@
 <ErrorBanner message={error} />
 
 <div class="flex items-center gap-3">
-  <span class="flex-1 text-sm font-medium text-gray-900 truncate">
-    {session.archivePath || session.archiveFolder?.name || i18n.t('settings.archiveDefault')}
-  </span>
+  <input
+    type="text"
+    readonly
+    class="field min-w-0 flex-1 truncate"
+    value={session.archivePath || session.archiveFolder?.name || i18n.t('settings.archiveDefault')}
+    title={session.archivePath}
+    aria-label={i18n.t('settings.archiveTitle')}
+  />
   {#if session.archiveFolder}
-    <button type="button" class="btn btn-ghost" onclick={() => session.setArchiveFolder(null)}>
+    <button type="button" class="btn btn-ghost border border-gray-300" onclick={() => session.setArchiveFolder(null)}>
       {i18n.t('settings.archiveUseDefault')}
     </button>
   {/if}

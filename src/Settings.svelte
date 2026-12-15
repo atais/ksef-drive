@@ -7,15 +7,15 @@
 </script>
 
 <div class="grid grid-cols-1 xl:grid-cols-2 gap-10 items-start">
-  <div class="max-w-2xl space-y-10">
-    <ArchiveLocation />
+  <div class="max-w-2xl">
     <KsefCredentialsForm currentCredentials={session.ksefCredentials} />
   </div>
 
-  {#if session.ksefCredentials}
-    <div class="max-w-2xl space-y-10 border-t border-gray-200 pt-10 xl:border-t-0 xl:pt-0">
+  <div class="max-w-2xl space-y-10 border-t border-gray-200 pt-10 xl:border-t-0 xl:pt-0">
+    <ArchiveLocation />
+    {#if session.ksefCredentials}
       <CompletionSetting />
       <CustomCategories />
-    </div>
-  {/if}
+    {/if}
+  </div>
 </div>

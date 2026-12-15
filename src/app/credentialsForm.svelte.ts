@@ -21,6 +21,7 @@ export class CredentialsForm {
   keyPem = $state('')
   keyPassword = $state('')
   relay = $state('')
+  ownRelay = $state(false)
   error = $state('')
 
   readonly isEdit: boolean
@@ -31,6 +32,22 @@ export class CredentialsForm {
     this.isEdit = !!current
     this.nip = current?.nip ?? ''
     this.relay = current?.proxyUrl ?? ''
+    this.ownRelay = !!current?.proxyUrl
+  }
+
+  get dirty(): boolean {
+    const current = this.current
+    if (!current) return true
+    const relayChanged = this.ownRelay
+      ? this.relay.trim() !== (current.proxyUrl ?? '')
+      : !!current.proxyUrl
+    return (
+      relayChanged ||
+      this.nip !== current.nip ||
+      this.certPem !== '' ||
+      this.keyPem !== '' ||
+      this.keyPassword !== ''
+    )
   }
 
   setNip(value: string) {
@@ -58,7 +75,7 @@ export class CredentialsForm {
     }
 
     const credentials: KsefCredentials = { method: 'certificate', nip: this.nip, certPem, keyPem, keyPassword }
-    if (this.relay.trim()) {
+    if (this.ownRelay) {
       const proxyUrl = normalizeRelayUrl(this.relay)
       if (!proxyUrl) {
         this.error = i18n.t('credentials.relayInvalid')

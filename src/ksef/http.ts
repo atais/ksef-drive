@@ -1,5 +1,5 @@
 // KSeF's API sends no CORS headers.
-const DEFAULT_KSEF_API = import.meta.env.DEV ? '/api/ksef' : import.meta.env.VITE_KSEF_API_BASE
+export const DEFAULT_KSEF_API = import.meta.env.DEV ? '/api/ksef' : import.meta.env.VITE_KSEF_API_BASE
 let ksefApi = DEFAULT_KSEF_API
 
 // A user's own relay replaces the default; undefined restores it.
